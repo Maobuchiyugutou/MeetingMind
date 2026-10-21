@@ -1,47 +1,43 @@
 /**
  * Design System Constants
- * Centralized design tokens for consistent UI across the application
+ * Centralized design tokens for consistent UI across the application.
  */
 
 export const DESIGN_TOKENS = {
-  // Spacing scale (8px base unit)
   spacing: {
-    xs: 0.5,   // 4px
-    sm: 1,     // 8px
-    md: 1.5,   // 12px
-    lg: 2,     // 16px
-    xl: 3,     // 24px
-    xxl: 4,    // 32px
+    xs: 0.5,
+    sm: 1,
+    md: 1.5,
+    lg: 2,
+    xl: 3,
+    xxl: 4,
   },
-  
-  // Border radius
+
   borderRadius: {
-    sm: 8,     // Small elements (buttons, chips)
-    md: 12,    // Cards, containers (matches theme)
-    lg: 16,    // Large containers
+    sm: 10,
+    md: 16,
+    lg: 20,
+    xl: 28,
   },
-  
-  // Shadows (consistent elevation)
+
   shadows: {
-    sm: '0 1px 3px rgba(0,0,0,0.1)',
-    md: '0 2px 8px rgba(0,0,0,0.06)',
-    lg: '0 4px 16px rgba(0,0,0,0.1)',
-    xl: '0 6px 24px rgba(0,0,0,0.15)',
+    sm: '0 8px 24px -22px rgba(14, 31, 28, 0.45)',
+    md: '0 18px 40px -32px rgba(14, 31, 28, 0.42)',
+    lg: '0 24px 60px -38px rgba(14, 31, 28, 0.5)',
+    xl: '0 32px 80px -42px rgba(14, 31, 28, 0.58)',
   },
-  
-  // Dark mode shadows
+
   shadowsDark: {
-    sm: '0 1px 3px rgba(0,0,0,0.3)',
-    md: '0 2px 8px rgba(0,0,0,0.3)',
-    lg: '0 4px 16px rgba(0,0,0,0.3)',
-    xl: '0 6px 24px rgba(0,0,0,0.4)',
+    sm: '0 8px 24px -22px rgba(0, 0, 0, 0.9)',
+    md: '0 18px 40px -32px rgba(0, 0, 0, 0.95)',
+    lg: '0 24px 60px -38px rgba(0, 0, 0, 1)',
+    xl: '0 32px 80px -42px rgba(0, 0, 0, 1)',
   },
-  
-  // Transitions
+
   transitions: {
-    fast: '0.15s ease',
-    normal: '0.2s ease',
-    slow: '0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+    fast: '0.16s ease',
+    normal: '0.22s ease',
+    slow: '0.32s cubic-bezier(0.4, 0, 0.2, 1)',
   },
 };
 
@@ -50,8 +46,8 @@ export const DESIGN_TOKENS = {
  */
 export const getCardBackground = (mode) => {
   return mode === 'dark'
-    ? 'linear-gradient(135deg, #1E1E1E 0%, #2A2A2A 100%)'
-    : 'linear-gradient(135deg, #FFFFFF 0%, #F5F7F8 100%)';
+    ? 'linear-gradient(180deg, #111C1A 0%, #0E1715 100%)'
+    : 'linear-gradient(180deg, #FFFFFF 0%, #FCFDFD 100%)';
 };
 
 /**
@@ -59,8 +55,8 @@ export const getCardBackground = (mode) => {
  */
 export const getHighlightCardBackground = (mode) => {
   return mode === 'dark'
-    ? 'linear-gradient(135deg, #1E1E1E 0%, #1E3A3A 100%)'
-    : 'linear-gradient(135deg, #FFFFFF 0%, #E8F5E9 100%)';
+    ? 'linear-gradient(135deg, #0E2A26 0%, #0E1715 100%)'
+    : 'linear-gradient(135deg, #F0FDFA 0%, #FFFFFF 100%)';
 };
 
 /**
@@ -68,8 +64,8 @@ export const getHighlightCardBackground = (mode) => {
  */
 export const getRiskCardBackground = (mode) => {
   return mode === 'dark'
-    ? 'linear-gradient(135deg, #1E1E1E 0%, #3A2A1E 100%)'
-    : 'linear-gradient(135deg, #FFFFFF 0%, #FFF3E0 100%)';
+    ? 'linear-gradient(135deg, #2A1B0F 0%, #0E1715 100%)'
+    : 'linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%)';
 };
 
 /**
@@ -81,19 +77,20 @@ export const getCardStyles = (mode, variant = 'default') => {
     highlight: getHighlightCardBackground(mode),
     risk: getRiskCardBackground(mode),
   };
-  
+
   return {
     background: backgrounds[variant] || backgrounds.default,
     borderRadius: DESIGN_TOKENS.borderRadius.md,
-    boxShadow: mode === 'dark' 
-      ? DESIGN_TOKENS.shadowsDark.md 
+    border: mode === 'dark' ? '1px solid #1E2C29' : '1px solid #E3E9E7',
+    boxShadow: mode === 'dark'
+      ? DESIGN_TOKENS.shadowsDark.md
       : DESIGN_TOKENS.shadows.md,
     transition: DESIGN_TOKENS.transitions.slow,
     '&:hover': {
+      borderColor: mode === 'dark' ? 'rgba(45, 212, 191, 0.28)' : 'rgba(15, 118, 110, 0.22)',
       boxShadow: mode === 'dark'
         ? DESIGN_TOKENS.shadowsDark.lg
         : DESIGN_TOKENS.shadows.lg,
-      transform: 'translateY(-2px)',
     },
   };
 };
@@ -102,21 +99,20 @@ export const getCardStyles = (mode, variant = 'default') => {
  * Standard button spacing
  */
 export const BUTTON_SPACING = {
-  padding: '10px 24px',
-  gap: 1, // 8px
+  padding: '9px 18px',
+  gap: 1,
 };
 
 /**
  * Standard typography variants
  */
 export const TYPOGRAPHY = {
-  h4: { fontWeight: 700, letterSpacing: '-0.02em' },
-  h5: { fontWeight: 600, letterSpacing: '-0.01em' },
-  h6: { fontWeight: 600, letterSpacing: '-0.01em' },
+  h4: { fontWeight: 750, letterSpacing: '-0.03em' },
+  h5: { fontWeight: 700, letterSpacing: '-0.025em' },
+  h6: { fontWeight: 700, letterSpacing: '-0.02em' },
   subtitle1: { fontWeight: 600 },
-  subtitle2: { fontWeight: 500 },
+  subtitle2: { fontWeight: 600 },
   body1: { fontWeight: 400 },
   body2: { fontWeight: 400 },
-  button: { fontWeight: 600, textTransform: 'none' },
+  button: { fontWeight: 700, textTransform: 'none' },
 };
-

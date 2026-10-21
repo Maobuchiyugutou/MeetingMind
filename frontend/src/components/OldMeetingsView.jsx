@@ -201,16 +201,8 @@ const OldMeetingsView = () => {
         </Tabs>
       </Box>
 
-      <Typography 
-        variant="h4" 
-        gutterBottom
-        sx={{ 
-          mb: 3,
-          fontWeight: 700,
-          color: 'text.primary',
-        }}
-      >
-        Past Meetings
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+        Every conversation, searchable and ready to revisit.
       </Typography>
 
       {error && (

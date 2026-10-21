@@ -1,78 +1,141 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom'
 import {
-  Container,
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  Navigate,
+  Link,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom'
+import {
   AppBar,
-  Toolbar,
-  Typography,
+  Alert,
+  Avatar,
   Box,
   Button,
+  Chip,
+  CircularProgress,
   CssBaseline,
-  IconButton,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Divider,
-  Menu,
-  MenuItem,
+  Drawer,
+  IconButton,
+  List,
+  ListItemButton,
   ListItemIcon,
   ListItemText,
-  Switch,
-  Chip,
-  Alert,
+  Menu,
+  MenuItem,
   Snackbar,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
+  Stack,
+  Switch,
   TextField,
-  CircularProgress
+  Toolbar,
+  Tooltip,
+  Typography,
+  useMediaQuery,
 } from '@mui/material'
-import HomeIcon from '@mui/icons-material/Home'
-import MicIcon from '@mui/icons-material/Mic'
-import EmailIcon from '@mui/icons-material/Email'
-import GroupsIcon from '@mui/icons-material/Groups'
-import ForumIcon from '@mui/icons-material/Forum'
-import CheckCircleIcon from '@mui/icons-material/CheckCircle'
-import SmartToyIcon from '@mui/icons-material/SmartToy'
-import TrendingUpIcon from '@mui/icons-material/TrendingUp'
-import AssignmentIcon from '@mui/icons-material/Assignment'
-import AccountCircleIcon from '@mui/icons-material/AccountCircle'
-import SettingsIcon from '@mui/icons-material/Settings'
-import DarkModeIcon from '@mui/icons-material/DarkMode'
-import LightModeIcon from '@mui/icons-material/LightMode'
-import LoginIcon from '@mui/icons-material/Login'
-import LogoutIcon from '@mui/icons-material/Logout'
-import OpenInNewIcon from '@mui/icons-material/OpenInNew'
+import { alpha, useTheme as useMuiTheme } from '@mui/material/styles'
+import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded'
+import MicRoundedIcon from '@mui/icons-material/MicRounded'
+import InboxRoundedIcon from '@mui/icons-material/InboxRounded'
+import TaskAltRoundedIcon from '@mui/icons-material/TaskAltRounded'
+import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded'
+import GraphicEqRoundedIcon from '@mui/icons-material/GraphicEqRounded'
+import AddRoundedIcon from '@mui/icons-material/AddRounded'
+import MenuRoundedIcon from '@mui/icons-material/MenuRounded'
+import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded'
+import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded'
+import LoginRoundedIcon from '@mui/icons-material/LoginRounded'
+import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
+import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded'
+import KeyRoundedIcon from '@mui/icons-material/KeyRounded'
+import PersonRoundedIcon from '@mui/icons-material/PersonRounded'
 import { ThemeContextProvider, useTheme } from './ThemeContext'
 import Home from './components/Home'
 import TranscriptionView from './components/TranscriptionView'
 import EmailView from './components/EmailView'
 import TeamsView from './components/TeamsView'
-import CommunicationsView from './components/CommunicationsView'
 import OldMeetingsView from './components/OldMeetingsView'
 import TodoView from './components/TodoView'
 import AIChatAssistant from './components/AIChatAssistant'
-import TrendsView from './components/TrendsView'
-import MyJiraTasks from './components/MyJiraTasks'
 import { authAPI } from './services/api'
+
+const DRAWER_WIDTH = 264
+
+const NAV_ITEMS = [
+  {
+    label: 'Overview',
+    to: '/',
+    icon: <DashboardRoundedIcon fontSize="small" />,
+  },
+  {
+    label: 'Meetings',
+    to: '/transcription',
+    icon: <MicRoundedIcon fontSize="small" />,
+  },
+  {
+    label: 'Inbox',
+    to: '/email',
+    icon: <InboxRoundedIcon fontSize="small" />,
+  },
+  {
+    label: 'Tasks',
+    to: '/todos',
+    icon: <TaskAltRoundedIcon fontSize="small" />,
+  },
+  {
+    label: 'Assistant',
+    to: '/ai-assistant',
+    icon: <AutoAwesomeRoundedIcon fontSize="small" />,
+  },
+]
+
+const isNavItemActive = (pathname, item) => {
+  if (item.to === '/') return pathname === '/'
+  if (item.to === '/transcription') {
+    return ['/transcription', '/meetings', '/analyze-transcript'].includes(pathname)
+  }
+  if (item.to === '/email') {
+    return ['/email', '/teams'].includes(pathname)
+  }
+  return pathname === item.to
+}
+
+const getPageLabel = (pathname) => {
+  const labels = {
+    '/': 'Overview',
+    '/transcription': 'Meetings',
+    '/meetings': 'Past meetings',
+    '/analyze-transcript': 'Analyze transcript',
+    '/email': 'Inbox',
+    '/teams': 'Inbox',
+    '/todos': 'Tasks',
+    '/ai-assistant': 'Assistant',
+  }
+  return labels[pathname] || 'MeetingMind'
+}
 
 function AppContent() {
   const location = useLocation()
   const navigate = useNavigate()
+  const muiTheme = useMuiTheme()
+  const isMobile = useMediaQuery(muiTheme.breakpoints.down('md'))
   const { mode, toggleTheme } = useTheme()
-  const [settingsAnchorEl, setSettingsAnchorEl] = useState(null)
-  const settingsOpen = Boolean(settingsAnchorEl)
+
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [accountAnchorEl, setAccountAnchorEl] = useState(null)
+  const accountOpen = Boolean(accountAnchorEl)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [authLoading, setAuthLoading] = useState(true)
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'info' })
   const [tokenDialogOpen, setTokenDialogOpen] = useState(false)
   const [tokenInput, setTokenInput] = useState('')
   const [tokenLoading, setTokenLoading] = useState(false)
-
-  const isActive = (path) => {
-    if (path === '/communications') {
-      return location.pathname === '/communications' || location.pathname === '/email' || location.pathname === '/teams'
-    }
-    return location.pathname === path
-  }
 
   const checkAuthStatus = useCallback(async () => {
     try {
@@ -88,27 +151,25 @@ function AppContent() {
 
   useEffect(() => {
     checkAuthStatus()
-    
-    // Handle OAuth success/error redirects
+
     if (location.pathname === '/auth/success') {
-      setSnackbar({ open: true, message: 'Successfully logged in with Microsoft!', severity: 'success' })
+      setSnackbar({ open: true, message: 'Successfully connected to Microsoft.', severity: 'success' })
       checkAuthStatus()
-      setTimeout(() => navigate('/'), 2000)
+      setTimeout(() => navigate('/'), 1800)
     } else if (location.pathname === '/auth/error') {
       const params = new URLSearchParams(location.search)
       const error = params.get('error') || 'Authentication failed'
-      setSnackbar({ open: true, message: `Login error: ${error}`, severity: 'error' })
-      setTimeout(() => navigate('/'), 3000)
+      setSnackbar({ open: true, message: `Connection error: ${error}`, severity: 'error' })
+      setTimeout(() => navigate('/'), 2600)
     }
   }, [location.pathname, checkAuthStatus, navigate])
 
   const handleMicrosoftLogin = async () => {
     try {
       const response = await authAPI.getMicrosoftLoginUrl()
-      // Redirect to Microsoft login page
       window.location.href = response.data.auth_url
     } catch (err) {
-      setSnackbar({ open: true, message: 'Failed to initiate login: ' + err.message, severity: 'error' })
+      setSnackbar({ open: true, message: 'Failed to initiate sign in: ' + err.message, severity: 'error' })
     }
   }
 
@@ -116,645 +177,662 @@ function AppContent() {
     try {
       await authAPI.logout()
       setIsAuthenticated(false)
-      setSnackbar({ open: true, message: 'Successfully logged out', severity: 'success' })
+      setSnackbar({ open: true, message: 'Signed out successfully.', severity: 'success' })
     } catch (err) {
-      setSnackbar({ open: true, message: 'Logout failed: ' + err.message, severity: 'error' })
+      setSnackbar({ open: true, message: 'Sign out failed: ' + err.message, severity: 'error' })
     }
   }
 
   const handleSetToken = async () => {
     if (!tokenInput.trim()) {
-      setSnackbar({ open: true, message: 'Please enter a token', severity: 'error' })
+      setSnackbar({ open: true, message: 'Please enter an access token.', severity: 'error' })
       return
     }
-    
+
     setTokenLoading(true)
     try {
       await authAPI.setToken(tokenInput.trim())
       setTokenDialogOpen(false)
       setTokenInput('')
       await checkAuthStatus()
-      setSnackbar({ open: true, message: 'Token set successfully!', severity: 'success' })
+      setSnackbar({ open: true, message: 'Access token saved.', severity: 'success' })
     } catch (err) {
-      setSnackbar({ open: true, message: 'Failed to set token: ' + (err.response?.data?.detail || err.message), severity: 'error' })
+      setSnackbar({
+        open: true,
+        message: 'Failed to set token: ' + (err.response?.data?.detail || err.message),
+        severity: 'error',
+      })
     } finally {
       setTokenLoading(false)
     }
   }
 
-  const handleCloseSnackbar = () => {
-    setSnackbar({ ...snackbar, open: false })
-  }
+  const handleCloseSnackbar = () => setSnackbar((current) => ({ ...current, open: false }))
 
-  const handleSettingsClick = (event) => {
-    setSettingsAnchorEl(event.currentTarget)
-  }
+  const handleAccountOpen = (event) => setAccountAnchorEl(event.currentTarget)
+  const handleAccountClose = () => setAccountAnchorEl(null)
 
-  const handleSettingsClose = () => {
-    setSettingsAnchorEl(null)
+  const handleNavClick = () => {
+    if (isMobile) setMobileOpen(false)
   }
 
   const handlePopOutWindow = (event) => {
-    // Prevent any default behavior
     if (event) {
       event.preventDefault()
       event.stopPropagation()
     }
-    
-    // Open window immediately in direct response to user click
-    const currentUrl = window.location.href
-    console.log('Opening popup window:', currentUrl)
-    
+
     const popup = window.open(
-      currentUrl,
+      window.location.href,
       'MeetingMind',
       'width=1200,height=800,menubar=no,toolbar=no,location=no,status=no,scrollbars=yes,resizable=yes'
     )
-    
-    console.log('Popup result:', popup)
-    
-    // Close menu
-    handleSettingsClose()
-    
+
+    handleAccountClose()
+
     if (popup && !popup.closed) {
-      // Focus the popup window
       try {
         popup.focus()
-        console.log('Popup focused successfully')
-      } catch (e) {
-        // Some browsers may block focus, that's okay
-        console.log('Could not focus popup:', e)
+      } catch (focusError) {
+        // Browsers can block focus; the window still opens.
       }
-      setSnackbar({ open: true, message: 'Window popped out successfully', severity: 'success' })
+      setSnackbar({ open: true, message: 'Opened in a new window.', severity: 'success' })
     } else {
-      console.warn('Popup was blocked or failed to open')
-      setSnackbar({ open: true, message: 'Popup blocked. Please allow popups for this site in your browser settings.', severity: 'warning' })
+      setSnackbar({
+        open: true,
+        message: 'Popup blocked. Allow popups for this site to open a separate window.',
+        severity: 'warning',
+      })
     }
   }
+
+  const sidebar = (
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', color: '#E6F4F1' }}>
+      <Box sx={{ px: 2.75, pt: 3.25, pb: 2.5 }}>
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Box
+            sx={{
+              width: 42,
+              height: 42,
+              borderRadius: '13px',
+              display: 'grid',
+              placeItems: 'center',
+              background: 'linear-gradient(135deg, #5EEAD4 0%, #14B8A6 45%, #0F766E 100%)',
+              boxShadow: '0 10px 28px -12px rgba(45, 212, 191, 0.75)',
+            }}
+          >
+            <GraphicEqRoundedIcon sx={{ color: '#04211D', fontSize: 23 }} />
+          </Box>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
+              sx={{
+                fontFamily: 'Manrope, Inter, sans-serif',
+                fontWeight: 800,
+                fontSize: '1.08rem',
+                letterSpacing: '-0.035em',
+                color: '#F0FDFA',
+                lineHeight: 1.15,
+              }}
+            >
+              MeetingMind
+            </Typography>
+            <Typography
+              sx={{
+                fontSize: '0.58rem',
+                letterSpacing: '0.17em',
+                textTransform: 'uppercase',
+                color: 'rgba(209, 250, 245, 0.46)',
+                fontWeight: 700,
+                mt: 0.35,
+              }}
+            >
+              Meeting intelligence
+            </Typography>
+          </Box>
+        </Stack>
+      </Box>
+
+      <Divider sx={{ borderColor: 'rgba(255,255,255,0.06)', mx: 2.25 }} />
+
+      <Box sx={{ px: 2.25, pt: 2.75, pb: 1 }}>
+        <Typography
+          sx={{
+            px: 1.25,
+            fontSize: '0.6rem',
+            letterSpacing: '0.17em',
+            textTransform: 'uppercase',
+            color: 'rgba(209, 250, 245, 0.34)',
+            fontWeight: 700,
+          }}
+        >
+          Workspace
+        </Typography>
+      </Box>
+
+      <List sx={{ px: 1.25, py: 0.5 }}>
+        {NAV_ITEMS.map((item) => {
+          const active = isNavItemActive(location.pathname, item)
+          return (
+            <ListItemButton
+              key={item.to}
+              component={Link}
+              to={item.to}
+              onClick={handleNavClick}
+              sx={{
+                position: 'relative',
+                borderRadius: '12px',
+                mb: 0.5,
+                px: 1.25,
+                py: 0.95,
+                color: active ? '#5EEAD4' : 'rgba(230, 244, 241, 0.66)',
+                backgroundColor: active ? 'rgba(45, 212, 191, 0.12)' : 'transparent',
+                transition: 'background-color 160ms ease, color 160ms ease',
+                '&:hover': {
+                  backgroundColor: 'rgba(255,255,255,0.06)',
+                  color: '#F0FDFA',
+                },
+                '&:before': active
+                  ? {
+                      content: '""',
+                      position: 'absolute',
+                      left: 0,
+                      top: '24%',
+                      bottom: '24%',
+                      width: 3,
+                      borderRadius: 999,
+                      backgroundColor: '#2DD4BF',
+                      boxShadow: '0 0 12px rgba(45, 212, 191, 0.8)',
+                    }
+                  : {},
+              }}
+            >
+              <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>{item.icon}</ListItemIcon>
+              <ListItemText
+                primary={item.label}
+                primaryTypographyProps={{
+                  fontSize: '0.87rem',
+                  fontWeight: active ? 700 : 550,
+                  letterSpacing: '-0.01em',
+                }}
+              />
+            </ListItemButton>
+          )
+        })}
+      </List>
+
+      <Box sx={{ flexGrow: 1 }} />
+
+      <Box
+        sx={{
+          mx: 1.75,
+          mb: 1.5,
+          p: 1.75,
+          borderRadius: '16px',
+          border: '1px solid rgba(255,255,255,0.08)',
+          backgroundColor: 'rgba(255,255,255,0.035)',
+          backgroundImage: 'linear-gradient(135deg, rgba(45,212,191,0.06), transparent 70%)',
+        }}
+      >
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.9 }}>
+          <Box
+            sx={{
+              width: 8,
+              height: 8,
+              borderRadius: '50%',
+              backgroundColor: isAuthenticated ? '#4ADE80' : '#FBBF24',
+              boxShadow: isAuthenticated
+                ? '0 0 10px rgba(74, 222, 128, 0.8)'
+                : '0 0 10px rgba(251, 191, 36, 0.65)',
+            }}
+          />
+          <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, color: '#F0FDFA' }}>
+            Microsoft 365
+          </Typography>
+        </Stack>
+        <Typography sx={{ fontSize: '0.69rem', lineHeight: 1.55, color: 'rgba(209, 250, 245, 0.5)', mb: 1.5 }}>
+          {isAuthenticated
+            ? 'Email and Teams are connected.'
+            : 'Connect your account to unlock inbox intelligence.'}
+        </Typography>
+        {isAuthenticated ? (
+          <Button
+            fullWidth
+            size="small"
+            variant="outlined"
+            startIcon={<LogoutRoundedIcon />}
+            onClick={handleLogout}
+            sx={{
+              color: '#D1FAF5',
+              borderColor: 'rgba(209, 250, 245, 0.2)',
+              fontSize: '0.72rem',
+              '&:hover': {
+                borderColor: 'rgba(209, 250, 245, 0.5)',
+                backgroundColor: 'rgba(255,255,255,0.06)',
+              },
+            }}
+          >
+            Sign out
+          </Button>
+        ) : (
+          <Button
+            fullWidth
+            size="small"
+            variant="contained"
+            startIcon={<LoginRoundedIcon />}
+            onClick={() => setTokenDialogOpen(true)}
+            sx={{
+              backgroundColor: '#5EEAD4',
+              color: '#04211D',
+              fontSize: '0.72rem',
+              '&:hover': { backgroundColor: '#2DD4BF' },
+            }}
+          >
+            Connect account
+          </Button>
+        )}
+      </Box>
+
+      <Stack direction="row" spacing={0.5} sx={{ px: 2, pb: 2.25, alignItems: 'center' }}>
+        <Tooltip title={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+          <IconButton
+            size="small"
+            onClick={toggleTheme}
+            sx={{
+              color: 'rgba(209, 250, 245, 0.58)',
+              '&:hover': { color: '#F0FDFA', backgroundColor: 'rgba(255,255,255,0.06)' },
+            }}
+          >
+            {mode === 'dark' ? <LightModeRoundedIcon fontSize="small" /> : <DarkModeRoundedIcon fontSize="small" />}
+          </IconButton>
+        </Tooltip>
+        <Tooltip title="Open in a new window">
+          <IconButton
+            size="small"
+            onClick={handlePopOutWindow}
+            sx={{
+              color: 'rgba(209, 250, 245, 0.58)',
+              '&:hover': { color: '#F0FDFA', backgroundColor: 'rgba(255,255,255,0.06)' },
+            }}
+          >
+            <OpenInNewRoundedIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+        <Box sx={{ flexGrow: 1 }} />
+        <Typography sx={{ fontSize: '0.58rem', color: 'rgba(209, 250, 245, 0.26)', fontWeight: 700 }}>
+          v1.0
+        </Typography>
+      </Stack>
+    </Box>
+  )
 
   return (
     <>
       <CssBaseline />
-      <Box sx={{ flexGrow: 1, minHeight: '100vh', bgcolor: 'background.default' }}>
-        <AppBar 
-          position="static" 
-          elevation={0}
+      <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+        <Drawer
+          variant={isMobile ? 'temporary' : 'permanent'}
+          open={isMobile ? mobileOpen : true}
+          onClose={() => setMobileOpen(false)}
+          ModalProps={{ keepMounted: true }}
           sx={{
-            bgcolor: 'background.paper',
-            borderBottom: '2px solid',
-            borderBottomColor: 'secondary.light',
+            width: isMobile ? 0 : DRAWER_WIDTH,
+            flexShrink: 0,
+            '& .MuiDrawer-paper': {
+              width: DRAWER_WIDTH,
+              boxSizing: 'border-box',
+              border: 'none',
+              backgroundColor: '#07110F',
+              backgroundImage:
+                'radial-gradient(620px 260px at 8% 0%, rgba(45, 212, 191, 0.16), transparent 70%), linear-gradient(180deg, #081412 0%, #07110F 100%)',
+            },
           }}
         >
-          <Toolbar sx={{ py: 2, px: { xs: 1.5, sm: 2.5, md: 3 }, flexWrap: { xs: 'wrap', md: 'nowrap' }, gap: { xs: 1.5, md: 0 } }}>
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: { xs: 1.5, sm: 2, md: 2.5 },
-                flexGrow: { xs: 1, md: 1 },
-                minWidth: 0,
-              }}
-            >
-              <Box
-                component={Link}
-                to="/"
-                sx={{
-                  px: { xs: 1.5, sm: 2, md: 2.5 },
-                  py: { xs: 0.8, sm: 1, md: 1.2 },
-                  borderRadius: 2,
-                  background: 'linear-gradient(135deg, #009688 0%, #00796B 100%)',
-                  boxShadow: '0 2px 8px rgba(0, 150, 136, 0.25)',
-                  cursor: 'pointer',
-                  textDecoration: 'none',
-                  transition: 'all 0.2s ease',
-                  '&:hover': {
-                    transform: 'translateY(-1px)',
-                    boxShadow: '0 4px 12px rgba(0, 150, 136, 0.35)',
-                  },
-                  flexShrink: 0,
-                }}
-              >
-                <Typography 
-                  variant="h5" 
-                  component="div" 
-                  sx={{ 
-                    fontWeight: 700,
-                    letterSpacing: '-0.5px',
-                    color: 'white',
-                    fontSize: { xs: '1rem', sm: '1.25rem', md: '1.5rem' },
+          {sidebar}
+        </Drawer>
+
+        <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <AppBar
+            position="sticky"
+            elevation={0}
+            sx={{
+              backgroundColor: alpha(muiTheme.palette.background.default, 0.82),
+              backdropFilter: 'blur(18px)',
+              borderBottom: '1px solid',
+              borderColor: 'divider',
+              color: 'text.primary',
+            }}
+          >
+            <Toolbar sx={{ minHeight: { xs: 64, md: 72 }, px: { xs: 2, md: 4 }, gap: 1.5 }}>
+              {isMobile && (
+                <IconButton onClick={() => setMobileOpen(true)} aria-label="Open navigation" sx={{ ml: -0.5 }}>
+                  <MenuRoundedIcon />
+                </IconButton>
+              )}
+
+              <Box sx={{ minWidth: 0 }}>
+                <Typography
+                  variant="overline"
+                  sx={{
+                    display: { xs: 'none', md: 'block' },
+                    color: 'text.secondary',
+                    fontSize: '0.58rem',
+                    letterSpacing: '0.16em',
+                    lineHeight: 1.4,
                   }}
                 >
-                  MeetingMind
+                  Workspace
+                </Typography>
+                <Typography
+                  variant="subtitle1"
+                  sx={{
+                    fontWeight: 750,
+                    fontSize: { xs: '1rem', md: '1.05rem' },
+                    lineHeight: 1.2,
+                    letterSpacing: '-0.02em',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {getPageLabel(location.pathname)}
                 </Typography>
               </Box>
-            </Box>
-            <Box 
-              sx={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: { xs: 0.25, sm: 0.5, md: 0.75 },
-                flexWrap: { xs: 'wrap', sm: 'nowrap' },
-                flexGrow: { xs: 1, md: 0 },
-                justifyContent: { xs: 'flex-start', md: 'flex-end' },
-                width: { xs: '100%', md: 'auto' },
-                order: { xs: 3, md: 0 },
-                mt: { xs: 1, md: 0 },
-              }}
-            >
-              <Button
-                component={Link}
-                to="/"
-                startIcon={<HomeIcon />}
-                sx={{
-                  color: isActive('/') ? 'primary.main' : 'text.secondary',
-                  fontWeight: isActive('/') ? 700 : 500,
-                  bgcolor: isActive('/') ? 'rgba(0, 150, 136, 0.12)' : 'transparent',
-                  borderRadius: isActive('/') ? 2 : 0,
-                  px: { xs: 0.75, sm: 1, md: 1.5 },
-                  py: { xs: 0.5, sm: 0.625, md: 0.75 },
-                  fontSize: { xs: '0.7rem', sm: '0.8rem', md: '0.875rem' },
-                  borderBottom: isActive('/') ? '3px solid' : 'none',
-                  borderBottomColor: 'primary.main',
-                  transition: 'all 0.2s ease',
-                  minWidth: { xs: 'auto', sm: '64px' },
-                  '& .MuiButton-startIcon': {
-                    marginRight: { xs: 0, sm: 0.25, md: 0.5 },
-                  },
-                  '&:hover': {
-                    bgcolor: isActive('/') ? 'rgba(0, 150, 136, 0.18)' : 'rgba(0, 150, 136, 0.08)',
-                    borderRadius: 2,
-                  },
-                }}
-              >
-                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                  Home
-                </Box>
-              </Button>
+
+              <Box sx={{ flexGrow: 1 }} />
+
               <Button
                 component={Link}
                 to="/transcription"
-                startIcon={<MicIcon />}
+                variant="contained"
+                startIcon={<AddRoundedIcon />}
                 sx={{
-                  color: isActive('/transcription') ? 'primary.main' : 'text.secondary',
-                  fontWeight: isActive('/transcription') ? 700 : 500,
-                  bgcolor: isActive('/transcription') ? 'rgba(0, 150, 136, 0.12)' : 'transparent',
-                  borderRadius: isActive('/transcription') ? 2 : 0,
-                  px: { xs: 0.75, sm: 1, md: 1.5 },
-                  py: { xs: 0.5, sm: 0.625, md: 0.75 },
-                  fontSize: { xs: '0.7rem', sm: '0.8rem', md: '0.875rem' },
-                  borderBottom: isActive('/transcription') ? '3px solid' : 'none',
-                  borderBottomColor: 'primary.main',
-                  transition: 'all 0.2s ease',
-                  minWidth: { xs: 'auto', sm: '64px' },
-                  '& .MuiButton-startIcon': {
-                    marginRight: { xs: 0, sm: 0.25, md: 0.5 },
-                  },
-                  '&:hover': {
-                    bgcolor: isActive('/transcription') ? 'rgba(0, 150, 136, 0.18)' : 'rgba(0, 150, 136, 0.08)',
-                    borderRadius: 2,
-                  },
+                  display: { xs: 'none', sm: 'inline-flex' },
+                  px: { sm: 1.75, md: 2.25 },
+                  fontSize: '0.82rem',
+                  minHeight: 38,
                 }}
               >
-                <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>
-                  Transcription
-                </Box>
+                New meeting
               </Button>
-              <Button
-                component={Link}
-                to="/communications"
-                startIcon={<ForumIcon />}
-                sx={{
-                  color: isActive('/communications') ? 'primary.main' : 'text.secondary',
-                  fontWeight: isActive('/communications') ? 700 : 500,
-                  bgcolor: isActive('/communications') ? 'rgba(0, 150, 136, 0.12)' : 'transparent',
-                  borderRadius: isActive('/communications') ? 2 : 0,
-                  px: { xs: 0.75, sm: 1, md: 1.5 },
-                  py: { xs: 0.5, sm: 0.625, md: 0.75 },
-                  fontSize: { xs: '0.7rem', sm: '0.8rem', md: '0.875rem' },
-                  borderBottom: isActive('/communications') ? '3px solid' : 'none',
-                  borderBottomColor: 'primary.main',
-                  transition: 'all 0.2s ease',
-                  minWidth: { xs: 'auto', sm: '64px' },
-                  '& .MuiButton-startIcon': {
-                    marginRight: { xs: 0, sm: 0.25, md: 0.5 },
-                  },
-                  '&:hover': {
-                    bgcolor: isActive('/communications') ? 'rgba(0, 150, 136, 0.18)' : 'rgba(0, 150, 136, 0.08)',
-                    borderRadius: 2,
-                  },
-                }}
-              >
-                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                  Communications
-                </Box>
-              </Button>
-              <Button
-                component={Link}
-                to="/todos"
-                startIcon={<CheckCircleIcon />}
-                sx={{
-                  color: isActive('/todos') ? 'primary.main' : 'text.secondary',
-                  fontWeight: isActive('/todos') ? 700 : 500,
-                  bgcolor: isActive('/todos') ? 'rgba(0, 150, 136, 0.12)' : 'transparent',
-                  borderRadius: isActive('/todos') ? 2 : 0,
-                  px: { xs: 0.75, sm: 1, md: 1.5 },
-                  py: { xs: 0.5, sm: 0.625, md: 0.75 },
-                  fontSize: { xs: '0.7rem', sm: '0.8rem', md: '0.875rem' },
-                  borderBottom: isActive('/todos') ? '3px solid' : 'none',
-                  borderBottomColor: 'primary.main',
-                  transition: 'all 0.2s ease',
-                  minWidth: { xs: 'auto', sm: '64px' },
-                  '& .MuiButton-startIcon': {
-                    marginRight: { xs: 0, sm: 0.25, md: 0.5 },
-                  },
-                  '&:hover': {
-                    bgcolor: isActive('/todos') ? 'rgba(0, 150, 136, 0.18)' : 'rgba(0, 150, 136, 0.08)',
-                    borderRadius: 2,
-                  },
-                }}
-              >
-                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                  Todos
-                </Box>
-              </Button>
-              <Button
-                component={Link}
-                to="/jira-tasks"
-                startIcon={<AssignmentIcon />}
-                sx={{
-                  color: isActive('/jira-tasks') ? 'primary.main' : 'text.secondary',
-                  fontWeight: isActive('/jira-tasks') ? 700 : 500,
-                  bgcolor: isActive('/jira-tasks') ? 'rgba(0, 150, 136, 0.12)' : 'transparent',
-                  borderRadius: isActive('/jira-tasks') ? 2 : 0,
-                  px: { xs: 0.75, sm: 1, md: 1.5 },
-                  py: { xs: 0.5, sm: 0.625, md: 0.75 },
-                  fontSize: { xs: '0.7rem', sm: '0.8rem', md: '0.875rem' },
-                  borderBottom: isActive('/jira-tasks') ? '3px solid' : 'none',
-                  borderBottomColor: 'primary.main',
-                  transition: 'all 0.2s ease',
-                  minWidth: { xs: 'auto', sm: '64px' },
-                  '& .MuiButton-startIcon': {
-                    marginRight: { xs: 0, sm: 0.25, md: 0.5 },
-                  },
-                  '&:hover': {
-                    bgcolor: isActive('/jira-tasks') ? 'rgba(0, 150, 136, 0.18)' : 'rgba(0, 150, 136, 0.08)',
-                    borderRadius: 2,
-                  },
-                }}
-              >
-                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                  JIRA Tasks
-                </Box>
-              </Button>
-              <Button
-                component={Link}
-                to="/ai-assistant"
-                startIcon={<SmartToyIcon />}
-                sx={{
-                  color: isActive('/ai-assistant') ? 'primary.main' : 'text.secondary',
-                  fontWeight: isActive('/ai-assistant') ? 700 : 500,
-                  bgcolor: isActive('/ai-assistant') ? 'rgba(0, 150, 136, 0.12)' : 'transparent',
-                  borderRadius: isActive('/ai-assistant') ? 2 : 0,
-                  px: { xs: 0.75, sm: 1, md: 1.5 },
-                  py: { xs: 0.5, sm: 0.625, md: 0.75 },
-                  fontSize: { xs: '0.7rem', sm: '0.8rem', md: '0.875rem' },
-                  borderBottom: isActive('/ai-assistant') ? '3px solid' : 'none',
-                  borderBottomColor: 'primary.main',
-                  transition: 'all 0.2s ease',
-                  minWidth: { xs: 'auto', sm: '64px' },
-                  '& .MuiButton-startIcon': {
-                    marginRight: { xs: 0, sm: 0.25, md: 0.5 },
-                  },
-                  '&:hover': {
-                    bgcolor: isActive('/ai-assistant') ? 'rgba(0, 150, 136, 0.18)' : 'rgba(0, 150, 136, 0.08)',
-                    borderRadius: 2,
-                  },
-                }}
-              >
-                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                  AI Assistant
-                </Box>
-              </Button>
-              <Button
-                component={Link}
-                to="/trends"
-                startIcon={<TrendingUpIcon />}
-                sx={{
-                  color: isActive('/trends') ? 'primary.main' : 'text.secondary',
-                  fontWeight: isActive('/trends') ? 700 : 500,
-                  bgcolor: isActive('/trends') ? 'rgba(0, 150, 136, 0.12)' : 'transparent',
-                  borderRadius: isActive('/trends') ? 2 : 0,
-                  px: { xs: 0.75, sm: 1, md: 1.5 },
-                  py: { xs: 0.5, sm: 0.625, md: 0.75 },
-                  fontSize: { xs: '0.7rem', sm: '0.8rem', md: '0.875rem' },
-                  borderBottom: isActive('/trends') ? '3px solid' : 'none',
-                  borderBottomColor: 'primary.main',
-                  transition: 'all 0.2s ease',
-                  minWidth: { xs: 'auto', sm: '64px' },
-                  '& .MuiButton-startIcon': {
-                    marginRight: { xs: 0, sm: 0.25, md: 0.5 },
-                  },
-                  '&:hover': {
-                    bgcolor: isActive('/trends') ? 'rgba(0, 150, 136, 0.18)' : 'rgba(0, 150, 136, 0.08)',
-                    borderRadius: 2,
-                  },
-                }}
-              >
-                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                  Trends
-                </Box>
-              </Button>
-            </Box>
-            <Box 
-              sx={{ 
-                display: 'flex', 
-                gap: { xs: 0.5, sm: 0.75 }, 
-                alignItems: 'center', 
-                flexWrap: 'nowrap',
-                flexShrink: 0,
-                order: { xs: 2, md: 0 },
-                ml: { xs: 0, md: 0.5 },
-              }}
-            >
-              <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', sm: 'block' }, height: 32, mx: { xs: 0.25, sm: 0.5 } }} />
-              {isAuthenticated ? (
-                <>
-                  <Chip
-                    icon={<AccountCircleIcon />}
-                    label="Microsoft"
-                    size="small"
-                    sx={{
-                      bgcolor: 'success.main',
-                      color: 'white',
-                      fontWeight: 600,
-                      display: { xs: 'none', sm: 'flex' }
-                    }}
-                  />
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<LogoutIcon />}
-                    onClick={handleLogout}
-                    sx={{
-                      color: 'text.secondary',
-                      borderColor: 'text.secondary',
-                      fontSize: { xs: '0.7rem', sm: '0.875rem' },
-                      px: { xs: 1, sm: 1.5 },
-                      '&:hover': {
-                        bgcolor: 'rgba(0, 150, 136, 0.08)',
-                        borderColor: 'primary.main',
-                        color: 'primary.main',
-                      },
-                    }}
-                  >
-                    <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                      Logout
-                    </Box>
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  size="small"
-                  variant="contained"
-                  onClick={() => setTokenDialogOpen(true)}
-                  disabled={authLoading}
+
+              <Tooltip title="Account and settings">
+                <IconButton
+                  onClick={handleAccountOpen}
+                  aria-label="Account and settings"
                   sx={{
-                    bgcolor: '#0078d4',
-                    color: 'white',
-                    fontWeight: 600,
-                    fontSize: { xs: '0.7rem', sm: '0.875rem' },
-                    px: { xs: 1, sm: 1.5 },
-                    '&:hover': {
-                      bgcolor: '#106ebe',
-                    },
+                    p: 0.5,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    backgroundColor: 'background.paper',
+                    '&:hover': { backgroundColor: 'background.paper', borderColor: 'primary.main' },
                   }}
                 >
-                  Use Token
-                </Button>
-              )}
-              <IconButton
-                size="small"
-                onClick={handleSettingsClick}
-                sx={{
-                  color: 'text.secondary',
-                  '&:hover': {
-                    bgcolor: 'rgba(0, 150, 136, 0.08)',
-                    color: 'primary.main',
-                  },
-                }}
-                aria-label="settings"
-                aria-controls={settingsOpen ? 'settings-menu' : undefined}
-                aria-haspopup="true"
-                aria-expanded={settingsOpen ? 'true' : undefined}
-              >
-                <SettingsIcon fontSize="small" />
-              </IconButton>
-            </Box>
-            <Menu
-              id="settings-menu"
-              anchorEl={settingsAnchorEl}
-              open={settingsOpen}
-              onClose={handleSettingsClose}
-              MenuListProps={{
-                'aria-labelledby': 'settings-button',
-              }}
-              anchorOrigin={{
-                vertical: 'bottom',
-                horizontal: 'right',
-              }}
-              transformOrigin={{
-                vertical: 'top',
-                horizontal: 'right',
-              }}
-              PaperProps={{
-                sx: {
-                  mt: 1.5,
-                  minWidth: 200,
-                  borderRadius: 2,
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
-                },
-              }}
-            >
-              <Box
-                sx={{ 
-                  py: 1.5,
-                  px: 2,
-                  display: 'flex',
-                  alignItems: 'center',
-                  cursor: 'default',
-                  '&:hover': {
-                    bgcolor: 'action.hover',
-                  }
-                }}
-              >
-                <ListItemIcon sx={{ minWidth: 40 }}>
-                  {mode === 'dark' ? (
-                    <LightModeIcon fontSize="small" />
-                  ) : (
-                    <DarkModeIcon fontSize="small" />
-                  )}
-                </ListItemIcon>
-                <ListItemText 
-                  primary={mode === 'dark' ? 'Light Mode' : 'Dark Mode'}
-                  secondary={mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-                />
-                <Switch
-                  checked={mode === 'dark'}
-                  onChange={(e) => {
-                    e.stopPropagation()
-                    toggleTheme()
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                  }}
-                  size="small"
-                  sx={{ ml: 2 }}
-                />
-              </Box>
-              <Box
-                component="button"
-                onClick={handlePopOutWindow}
-                sx={{
-                  width: '100%',
-                  py: 1.5,
-                  px: 2,
-                  display: 'flex',
-                  alignItems: 'center',
-                  border: 'none',
-                  background: 'transparent',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  fontFamily: 'inherit',
-                  fontSize: 'inherit',
-                  color: 'inherit',
-                  '&:hover': {
-                    bgcolor: 'action.hover',
-                  }
-                }}
-              >
-                <ListItemIcon sx={{ minWidth: 40 }}>
-                  <OpenInNewIcon fontSize="small" />
-                </ListItemIcon>
-                <ListItemText 
-                  primary="Pop Out Window"
-                  secondary="Open in a new popup window"
-                />
-              </Box>
-            </Menu>
-          </Toolbar>
-        </AppBar>
-        
-        <Container maxWidth="xl" sx={{ mt: 2, mb: 2 }}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/transcription" element={<TranscriptionView />} />
-            <Route path="/analyze-transcript" element={<TranscriptionView />} />
-            <Route path="/communications" element={<CommunicationsView />} />
-            <Route path="/email" element={<EmailView />} />
-            <Route path="/teams" element={<TeamsView />} />
-            <Route path="/meetings" element={<OldMeetingsView />} />
-            <Route path="/todos" element={<TodoView />} />
-            <Route path="/jira-tasks" element={<MyJiraTasks />} />
-            <Route path="/ai-assistant" element={<AIChatAssistant />} />
-            <Route path="/trends" element={<TrendsView />} />
-            <Route path="/auth/success" element={<Box sx={{ textAlign: 'center', py: 4 }}><Typography>Authentication successful! Redirecting...</Typography></Box>} />
-            <Route path="/auth/error" element={<Box sx={{ textAlign: 'center', py: 4 }}><Typography>Authentication failed. Redirecting...</Typography></Box>} />
-          </Routes>
-        </Container>
-        
-        <Snackbar
-          open={snackbar.open}
-          autoHideDuration={6000}
-          onClose={handleCloseSnackbar}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        >
-          <Alert onClose={handleCloseSnackbar} severity={snackbar.severity} sx={{ width: '100%' }}>
-            {snackbar.message}
-          </Alert>
-        </Snackbar>
+                  <Avatar
+                    sx={{
+                      width: 33,
+                      height: 33,
+                      backgroundColor: 'primary.main',
+                      color: 'primary.contrastText',
+                    }}
+                  >
+                    <PersonRoundedIcon sx={{ fontSize: 19 }} />
+                  </Avatar>
+                </IconButton>
+              </Tooltip>
+            </Toolbar>
+          </AppBar>
 
-        {/* Token Input Dialog */}
-        <Dialog
-          open={tokenDialogOpen}
-          onClose={() => {
-            setTokenDialogOpen(false)
-            setTokenInput('')
-          }}
-          maxWidth="sm"
-          fullWidth
-          PaperProps={{
-            sx: {
-              borderRadius: 3,
-            }
-          }}
-        >
-          <DialogTitle
+          <Box
+            component="main"
             sx={{
-              bgcolor: 'primary.main',
-              color: 'white',
-              fontWeight: 600,
-              background: 'linear-gradient(135deg, #009688 0%, #00796B 100%)',
+              flexGrow: 1,
+              width: '100%',
+              maxWidth: 1560,
+              mx: 'auto',
+              px: { xs: 2, sm: 3, md: 4 },
+              py: { xs: 3, md: 4 },
             }}
           >
-            Enter Graph Explorer Token
-          </DialogTitle>
-          <DialogContent sx={{ mt: 2 }}>
-            <Alert severity="info" sx={{ mb: 2, borderRadius: 2 }}>
-              <Typography variant="body2" sx={{ mb: 1 }}>
-                <strong>How to get your token:</strong>
-              </Typography>
-              <Typography variant="body2" component="div">
-                1. Go to <a href="https://developer.microsoft.com/en-us/graph/graph-explorer" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>Graph Explorer</a>
-                <br />
-                2. Sign in with your Microsoft account
-                <br />
-                3. Click on "Access token" tab or check the request headers
-                <br />
-                4. Copy the token and paste it below
-              </Typography>
-              <Typography variant="caption" sx={{ mt: 1, display: 'block', fontStyle: 'italic' }}>
-                Note: Tokens expire after ~1 hour. You'll need to refresh them periodically.
-              </Typography>
-            </Alert>
-            <TextField
-              fullWidth
-              multiline
-              rows={4}
-              label="Access Token"
-              value={tokenInput}
-              onChange={(e) => setTokenInput(e.target.value)}
-              placeholder="Paste your access token here (starts with eyJ...)"
-              variant="outlined"
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  bgcolor: 'background.default',
-                  fontFamily: 'monospace',
-                  fontSize: '0.875rem',
-                },
-              }}
-            />
-          </DialogContent>
-          <DialogActions sx={{ p: 2 }}>
-            <Button 
-              onClick={() => {
-                setTokenDialogOpen(false)
-                setTokenInput('')
-              }}
-              variant="outlined"
-            >
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleSetToken}
-              variant="contained"
-              disabled={tokenLoading || !tokenInput.trim()}
-              startIcon={tokenLoading ? <CircularProgress size={16} /> : null}
-            >
-              {tokenLoading ? 'Setting Token...' : 'Set Token'}
-            </Button>
-          </DialogActions>
-        </Dialog>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/transcription" element={<TranscriptionView />} />
+              <Route path="/analyze-transcript" element={<TranscriptionView />} />
+              <Route path="/meetings" element={<OldMeetingsView />} />
+              <Route path="/email" element={<EmailView />} />
+              <Route path="/teams" element={<TeamsView />} />
+              <Route path="/todos" element={<TodoView />} />
+              <Route path="/ai-assistant" element={<AIChatAssistant />} />
+              <Route path="/communications" element={<Navigate to="/email" replace />} />
+              <Route path="/jira-tasks" element={<Navigate to="/todos" replace />} />
+              <Route path="/trends" element={<Navigate to="/" replace />} />
+              <Route
+                path="/auth/success"
+                element={
+                  <Box sx={{ textAlign: 'center', py: 8 }}>
+                    <Typography variant="h5">Connection successful</Typography>
+                    <Typography color="text.secondary" sx={{ mt: 1 }}>
+                      Redirecting to your workspace…
+                    </Typography>
+                  </Box>
+                }
+              />
+              <Route
+                path="/auth/error"
+                element={
+                  <Box sx={{ textAlign: 'center', py: 8 }}>
+                    <Typography variant="h5">Connection failed</Typography>
+                    <Typography color="text.secondary" sx={{ mt: 1 }}>
+                      Redirecting back to your workspace…
+                    </Typography>
+                  </Box>
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Box>
+        </Box>
       </Box>
+
+      <Menu
+        anchorEl={accountAnchorEl}
+        open={accountOpen}
+        onClose={handleAccountClose}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        PaperProps={{ sx: { mt: 1.25, minWidth: 280 } }}
+      >
+        <Box sx={{ px: 2.25, py: 1.5 }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 750 }}>
+            Your workspace
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {isAuthenticated ? 'Microsoft 365 connected' : 'Not connected to Microsoft 365'}
+          </Typography>
+        </Box>
+        <Divider sx={{ mb: 0.5 }} />
+        <MenuItem
+          onClick={() => {
+            handleAccountClose()
+            setTokenDialogOpen(true)
+          }}
+        >
+          <ListItemIcon>
+            <KeyRoundedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText primary="Use Graph token" secondary="Connect with an access token" />
+        </MenuItem>
+        {!isAuthenticated && (
+          <MenuItem
+            onClick={() => {
+              handleAccountClose()
+              handleMicrosoftLogin()
+            }}
+          >
+            <ListItemIcon>
+              <LoginRoundedIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText primary="Sign in with Microsoft" />
+          </MenuItem>
+        )}
+        {isAuthenticated && (
+          <MenuItem
+            onClick={() => {
+              handleAccountClose()
+              handleLogout()
+            }}
+          >
+            <ListItemIcon>
+              <LogoutRoundedIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText primary="Sign out" />
+          </MenuItem>
+        )}
+        <Divider sx={{ my: 0.5 }} />
+        <MenuItem
+          onClick={(event) => {
+            event.stopPropagation()
+            toggleTheme()
+          }}
+        >
+          <ListItemIcon>
+            {mode === 'dark' ? <LightModeRoundedIcon fontSize="small" /> : <DarkModeRoundedIcon fontSize="small" />}
+          </ListItemIcon>
+          <ListItemText primary={mode === 'dark' ? 'Light mode' : 'Dark mode'} />
+          <Switch
+            checked={mode === 'dark'}
+            onChange={(event) => {
+              event.stopPropagation()
+              toggleTheme()
+            }}
+            onClick={(event) => event.stopPropagation()}
+            size="small"
+            sx={{ ml: 1.5 }}
+          />
+        </MenuItem>
+        <MenuItem onClick={handlePopOutWindow}>
+          <ListItemIcon>
+            <OpenInNewRoundedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText primary="Open in new window" secondary="Keep MeetingMind in a separate window" />
+        </MenuItem>
+      </Menu>
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={5200}
+        onClose={handleCloseSnackbar}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      >
+        <Alert onClose={handleCloseSnackbar} severity={snackbar.severity} variant="filled" sx={{ width: '100%' }}>
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
+
+      <Dialog
+        open={tokenDialogOpen}
+        onClose={() => {
+          setTokenDialogOpen(false)
+          setTokenInput('')
+        }}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle sx={{ pb: 1.5 }}>
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <Box
+              sx={{
+                width: 40,
+                height: 40,
+                borderRadius: '12px',
+                backgroundColor: 'primary.main',
+                color: 'primary.contrastText',
+                display: 'grid',
+                placeItems: 'center',
+              }}
+            >
+              <KeyRoundedIcon fontSize="small" />
+            </Box>
+            <Box>
+              <Typography variant="h6" sx={{ fontWeight: 750 }}>
+                Connect Microsoft 365
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Use a Graph Explorer token to authorize Outlook and Teams.
+              </Typography>
+            </Box>
+          </Stack>
+        </DialogTitle>
+        <DialogContent sx={{ pt: 1 }}>
+          <Alert severity="info" sx={{ mb: 2 }}>
+            <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.75 }}>
+              How to get your token
+            </Typography>
+            <Typography variant="body2" component="div" sx={{ lineHeight: 1.7 }}>
+              1. Open{' '}
+              <a
+                href="https://developer.microsoft.com/en-us/graph/graph-explorer"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'inherit', textDecoration: 'underline' }}
+              >
+                Graph Explorer
+              </a>
+              <br />
+              2. Sign in with your Microsoft account
+              <br />
+              3. Open the Access token tab or the request headers
+              <br />
+              4. Copy the token and paste it below
+            </Typography>
+            <Typography variant="caption" sx={{ mt: 1, display: 'block', color: 'text.secondary' }}>
+              Tokens expire after roughly one hour. You can paste a fresh token at any time.
+            </Typography>
+          </Alert>
+          <TextField
+            fullWidth
+            multiline
+            rows={4}
+            label="Access token"
+            value={tokenInput}
+            onChange={(event) => setTokenInput(event.target.value)}
+            placeholder="Paste your access token here (starts with eyJ…)"
+            variant="outlined"
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                fontFamily: 'monospace',
+                fontSize: '0.85rem',
+              },
+            }}
+          />
+          <Button
+            variant="text"
+            startIcon={<LoginRoundedIcon />}
+            onClick={handleMicrosoftLogin}
+            sx={{ mt: 1.25, px: 0.5 }}
+          >
+            Or sign in with Microsoft
+          </Button>
+        </DialogContent>
+        <DialogActions sx={{ p: 2.5, pt: 1.5 }}>
+          <Button
+            onClick={() => {
+              setTokenDialogOpen(false)
+              setTokenInput('')
+            }}
+            variant="outlined"
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSetToken}
+            variant="contained"
+            disabled={tokenLoading || !tokenInput.trim()}
+            startIcon={tokenLoading ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {tokenLoading ? 'Saving…' : 'Save token'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   )
 }
@@ -770,4 +848,3 @@ function App() {
 }
 
 export default App
-

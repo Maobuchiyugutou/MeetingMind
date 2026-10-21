@@ -418,28 +418,25 @@ const TodoView = () => {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography 
-          variant="h4" 
-          gutterBottom
-          sx={{ 
-            mb: 3,
-            fontWeight: 700,
-            color: 'text.primary',
-          }}
-        >
-          Todo List
-        </Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, gap: 2 }}>
+        <Box>
+          <Typography variant="h5" sx={{ fontWeight: 750, mb: 0.25 }}>
+            Your tasks
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Capture, prioritize, and finish the work that matters.
+          </Typography>
+        </Box>
         <Button
           variant="contained"
           startIcon={<AddIcon />}
           onClick={() => handleOpenDialog()}
           sx={{
             bgcolor: 'primary.main',
-            '&:hover': { bgcolor: 'primary.dark' }
+            '&:hover': { bgcolor: 'primary.dark' },
           }}
         >
-          Add Todo
+          Add task
         </Button>
       </Box>
 

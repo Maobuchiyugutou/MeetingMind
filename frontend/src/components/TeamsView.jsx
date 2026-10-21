@@ -76,13 +76,11 @@ const TeamsView = () => {
   const getNavTab = useCallback(() => {
     if (location.pathname === '/email') return 'email'
     if (location.pathname === '/teams') return 'teams'
-    if (location.pathname === '/communications') return 'communications'
     return 'teams'
   }, [location.pathname])
   const [navTab, setNavTab] = useState(() => {
     if (location.pathname === '/email') return 'email'
     if (location.pathname === '/teams') return 'teams'
-    if (location.pathname === '/communications') return 'communications'
     return 'teams'
   })
   
@@ -263,8 +261,6 @@ const TeamsView = () => {
     setNavTab(newValue)
     if (newValue === 'email') {
       navigate('/email')
-    } else if (newValue === 'communications') {
-      navigate('/communications')
     }
   }
 
@@ -417,28 +413,11 @@ const TeamsView = () => {
               },
             }}
           />
-          <Tab
-            label="All Communications"
-            value="communications"
-            sx={{
-              '&.Mui-selected': {
-                color: 'primary.main',
-              },
-            }}
-          />
         </Tabs>
       </Box>
 
-      <Typography 
-        variant="h4" 
-        gutterBottom
-        sx={{ 
-          mb: 3,
-          fontWeight: 700,
-          color: 'text.primary',
-        }}
-      >
-        Microsoft Teams Intelligence
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+        A focused view of your Teams chats, mentions, and recent activity.
       </Typography>
 
       {error && summary?.error_type !== 'empty' && (

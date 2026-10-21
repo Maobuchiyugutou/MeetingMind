@@ -81,13 +81,11 @@ const EmailView = () => {
   const getNavTab = useCallback(() => {
     if (location.pathname === '/email') return 'email'
     if (location.pathname === '/teams') return 'teams'
-    if (location.pathname === '/communications') return 'communications'
     return 'email'
   }, [location.pathname])
   const [navTab, setNavTab] = useState(() => {
     if (location.pathname === '/email') return 'email'
     if (location.pathname === '/teams') return 'teams'
-    if (location.pathname === '/communications') return 'communications'
     return 'email'
   })
   
@@ -349,8 +347,6 @@ const EmailView = () => {
     setNavTab(newValue)
     if (newValue === 'teams') {
       navigate('/teams')
-    } else if (newValue === 'communications') {
-      navigate('/communications')
     }
   }
 
@@ -480,28 +476,11 @@ const EmailView = () => {
               },
             }}
           />
-          <Tab
-            label="All Communications"
-            value="communications"
-            sx={{
-              '&.Mui-selected': {
-                color: 'primary.main',
-              },
-            }}
-          />
         </Tabs>
       </Box>
 
-      <Typography 
-        variant="h4" 
-        gutterBottom
-        sx={{ 
-          mb: 3,
-          fontWeight: 700,
-          color: 'text.primary',
-        }}
-      >
-        Email Intelligence
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+        A focused view of your Outlook inbox, with summaries, sentiment, and priority signals.
       </Typography>
 
       {error && (

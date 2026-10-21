@@ -1,1142 +1,968 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  Grid,
+  Alert,
+  Avatar,
+  Box,
+  Button,
   Card,
   CardContent,
-  Typography,
-  Button,
-  Box,
-  CircularProgress,
-  Alert,
   Chip,
-  Paper,
+  CircularProgress,
   Divider,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails
+  Grid,
+  IconButton,
+  Skeleton,
+  Stack,
+  Tooltip,
+  Typography,
 } from '@mui/material'
-import MicIcon from '@mui/icons-material/Mic'
-import EmailIcon from '@mui/icons-material/Email'
-import GroupsIcon from '@mui/icons-material/Groups'
-import InboxIcon from '@mui/icons-material/Inbox'
-import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
-import SummarizeIcon from '@mui/icons-material/Summarize'
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
-import QuestionAnswerIcon from '@mui/icons-material/QuestionAnswer'
-import CalendarTodayIcon from '@mui/icons-material/CalendarToday'
-import { transcriptionAPI, aiAPI, emailAPI, teamsAPI } from '../services/api'
-import { useTheme } from '../ThemeContext'
-import { getCardBackground, getHighlightCardBackground } from '../designSystem'
-import ContextMenu from './ContextMenu'
+import MicRoundedIcon from '@mui/icons-material/MicRounded'
+import InboxRoundedIcon from '@mui/icons-material/InboxRounded'
+import TaskAltRoundedIcon from '@mui/icons-material/TaskAltRounded'
+import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded'
+import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
+import EmailRoundedIcon from '@mui/icons-material/EmailRounded'
+import GroupsRoundedIcon from '@mui/icons-material/GroupsRounded'
+import AccessTimeRoundedIcon from '@mui/icons-material/AccessTimeRounded'
+import RadioButtonUncheckedRoundedIcon from '@mui/icons-material/RadioButtonUncheckedRounded'
+import BoltRoundedIcon from '@mui/icons-material/BoltRounded'
+import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
+import { transcriptionAPI, emailAPI, teamsAPI, todoAPI } from '../services/api'
+import MeetingDetailsDialog from './MeetingDetailsDialog'
+
+const priorityStyles = {
+  critical: { backgroundColor: 'rgba(180, 35, 24, 0.1)', color: 'error.main' },
+  high: { backgroundColor: 'rgba(180, 83, 9, 0.12)', color: 'warning.main' },
+  medium: { backgroundColor: 'rgba(3, 105, 161, 0.1)', color: 'info.main' },
+  low: { backgroundColor: 'rgba(15, 118, 110, 0.1)', color: 'primary.main' },
+}
+
+const formatDate = (value) => {
+  if (!value) return 'Date unavailable'
+  try {
+    let date
+    if (typeof value === 'string') {
+      if (value.endsWith('Z') || value.includes('+')) {
+        date = new Date(value)
+      } else if (value.includes('T')) {
+        date = new Date(value + 'Z')
+      } else {
+        date = new Date(value)
+      }
+    } else {
+      date = new Date(value)
+    }
+
+    return date.toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  } catch (error) {
+    return value
+  }
+}
+
+const formatRelative = (value) => {
+  if (!value) return 'Recently added'
+  try {
+    const date = new Date(value)
+    const diffMinutes = Math.round((Date.now() - date.getTime()) / 60000)
+    if (diffMinutes < 1) return 'Just now'
+    if (diffMinutes < 60) return `${diffMinutes}m ago`
+    const diffHours = Math.round(diffMinutes / 60)
+    if (diffHours < 24) return `${diffHours}h ago`
+    const diffDays = Math.round(diffHours / 24)
+    if (diffDays < 7) return `${diffDays}d ago`
+    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  } catch (error) {
+    return 'Recently added'
+  }
+}
+
+const getInitials = (value = '') => {
+  const parts = String(value)
+    .split(/[\s@._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+  if (!parts.length) return '?'
+  return parts.map((part) => part[0]?.toUpperCase()).join('')
+}
+
+const isUrgentEmail = (email) =>
+  Boolean(
+    email?.is_urgent ||
+      email?.urgent ||
+      email?.priority === 'high' ||
+      email?.priority === 'critical' ||
+      Number(email?.priority_score) >= 70
+  )
+
+const SectionHeader = ({ icon, title, subtitle, actionLabel, onAction }) => (
+  <Stack direction="row" alignItems="flex-start" spacing={1.5}>
+    <Box
+      sx={{
+        width: 38,
+        height: 38,
+        borderRadius: '11px',
+        display: 'grid',
+        placeItems: 'center',
+        backgroundColor: 'action.hover',
+        color: 'primary.main',
+        flexShrink: 0,
+      }}
+    >
+      {icon}
+    </Box>
+    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+      <Typography variant="h6" sx={{ fontSize: '1rem', lineHeight: 1.25 }}>
+        {title}
+      </Typography>
+      <Typography variant="caption" color="text.secondary">
+        {subtitle}
+      </Typography>
+    </Box>
+    {actionLabel && (
+      <Button
+        size="small"
+        onClick={onAction}
+        endIcon={<ArrowForwardRoundedIcon sx={{ fontSize: 15 }} />}
+        sx={{ minHeight: 30, px: 1, fontSize: '0.74rem', flexShrink: 0 }}
+      >
+        {actionLabel}
+      </Button>
+    )}
+  </Stack>
+)
+
+const EmptyState = ({ icon, title, description, actionLabel, onAction }) => (
+  <Box sx={{ textAlign: 'center', py: 4.5, px: 2 }}>
+    <Box
+      sx={{
+        width: 54,
+        height: 54,
+        borderRadius: '16px',
+        display: 'grid',
+        placeItems: 'center',
+        backgroundColor: 'action.hover',
+        color: 'text.secondary',
+        mx: 'auto',
+        mb: 1.5,
+      }}
+    >
+      {icon}
+    </Box>
+    <Typography variant="subtitle2" sx={{ fontWeight: 750 }}>
+      {title}
+    </Typography>
+    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2, maxWidth: 320, mx: 'auto' }}>
+      {description}
+    </Typography>
+    {actionLabel && (
+      <Button size="small" variant="outlined" onClick={onAction}>
+        {actionLabel}
+      </Button>
+    )}
+  </Box>
+)
+
+const MeetingRow = ({ meeting, onClick }) => (
+  <Box
+    role="button"
+    tabIndex={0}
+    onClick={() => onClick(meeting)}
+    onKeyDown={(event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        onClick(meeting)
+      }
+    }}
+    sx={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: 1.5,
+      p: 1.25,
+      borderRadius: '12px',
+      border: '1px solid transparent',
+      cursor: 'pointer',
+      transition: 'background-color 160ms ease, border-color 160ms ease',
+      '&:hover': { backgroundColor: 'action.hover', borderColor: 'divider' },
+    }}
+  >
+    <Box
+      sx={{
+        width: 40,
+        height: 40,
+        borderRadius: '12px',
+        display: 'grid',
+        placeItems: 'center',
+        backgroundColor: 'primary.main',
+        color: 'primary.contrastText',
+        flexShrink: 0,
+      }}
+    >
+      <MicRoundedIcon sx={{ fontSize: 19 }} />
+    </Box>
+    <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+      <Typography variant="body2" noWrap sx={{ fontWeight: 700 }}>
+        {meeting.title || 'Untitled meeting'}
+      </Typography>
+      <Typography variant="caption" color="text.secondary">
+        {formatDate(meeting.started_at)}
+      </Typography>
+    </Box>
+    {meeting.mom && (
+      <Chip
+        label="Summary ready"
+        size="small"
+        sx={{ backgroundColor: 'rgba(15, 118, 110, 0.09)', color: 'primary.main', display: { xs: 'none', sm: 'inline-flex' } }}
+      />
+    )}
+    <ArrowForwardRoundedIcon sx={{ color: 'text.disabled', fontSize: 18 }} />
+  </Box>
+)
+
+const EmailRow = ({ email, onClick }) => {
+  const sender = email.sender || email.sender_email || email.from || 'Unknown sender'
+  const subject = email.subject || email.body_preview || 'No subject'
+  const preview = email.body_preview || email.summary || email.preview || ''
+  const urgent = isUrgentEmail(email)
+
+  return (
+    <Box
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onClick()
+        }
+      }}
+      sx={{
+        display: 'flex',
+        gap: 1.35,
+        alignItems: 'flex-start',
+        p: 1.25,
+        borderRadius: '12px',
+        cursor: 'pointer',
+        transition: 'background-color 160ms ease',
+        '&:hover': { backgroundColor: 'action.hover' },
+      }}
+    >
+      <Avatar
+        sx={{
+          width: 34,
+          height: 34,
+          fontSize: '0.75rem',
+          fontWeight: 800,
+          backgroundColor: 'secondary.light',
+          color: 'secondary.dark',
+          flexShrink: 0,
+        }}
+      >
+        {getInitials(sender)}
+      </Avatar>
+      <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+        <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+          <Typography variant="body2" noWrap sx={{ fontWeight: 700, minWidth: 0 }}>
+            {subject}
+          </Typography>
+          {urgent && (
+            <Box
+              sx={{
+                width: 7,
+                height: 7,
+                borderRadius: '50%',
+                backgroundColor: 'error.main',
+                flexShrink: 0,
+              }}
+            />
+          )}
+        </Stack>
+        <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+          {sender}
+        </Typography>
+        {preview && (
+          <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', mt: 0.15, opacity: 0.9 }}>
+            {preview}
+          </Typography>
+        )}
+      </Box>
+    </Box>
+  )
+}
+
+const TaskRow = ({ task, onClick }) => {
+  const priority = priorityStyles[task.priority] || priorityStyles.medium
+
+  return (
+    <Box
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onClick()
+        }
+      }}
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1.25,
+        p: 1.25,
+        borderRadius: '12px',
+        cursor: 'pointer',
+        transition: 'background-color 160ms ease',
+        '&:hover': { backgroundColor: 'action.hover' },
+      }}
+    >
+      <RadioButtonUncheckedRoundedIcon sx={{ color: 'text.disabled', fontSize: 20, flexShrink: 0 }} />
+      <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+        <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+          {task.title}
+        </Typography>
+        <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.15 }}>
+          <AccessTimeRoundedIcon sx={{ fontSize: 12, color: 'text.disabled' }} />
+          <Typography variant="caption" color="text.secondary">
+            {formatRelative(task.created_at)}
+          </Typography>
+        </Stack>
+      </Box>
+      <Chip
+        label={task.priority || 'medium'}
+        size="small"
+        sx={{ ...priority, textTransform: 'capitalize', fontSize: '0.68rem', height: 22 }}
+      />
+    </Box>
+  )
+}
 
 const Home = () => {
   const navigate = useNavigate()
-  const { mode } = useTheme()
-  const [activeSession, setActiveSession] = useState(null)
-  const [transcript, setTranscript] = useState('')
-  const [mom, setMom] = useState(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
-  const [emailSummary, setEmailSummary] = useState(null)
-  const [teamsSummary, setTeamsSummary] = useState(null)
-  const [latestMeetings, setLatestMeetings] = useState([])
+  const [emails, setEmails] = useState(null)
+  const [teams, setTeams] = useState(null)
+  const [meetings, setMeetings] = useState([])
+  const [todos, setTodos] = useState([])
+  const [loadingEmails, setLoadingEmails] = useState(true)
+  const [loadingTeams, setLoadingTeams] = useState(true)
+  const [loadingMeetings, setLoadingMeetings] = useState(true)
+  const [loadingTodos, setLoadingTodos] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [selectedMeeting, setSelectedMeeting] = useState(null)
   const [meetingDialogOpen, setMeetingDialogOpen] = useState(false)
-  const [loadingMeetings, setLoadingMeetings] = useState(false)
-  const [contextMenu, setContextMenu] = useState({ open: false, anchorEl: null, data: null })
-  
-  // Theme-aware card background values
-  const cardBackground = getCardBackground(mode)
-  const highlightCardBackground = getHighlightCardBackground(mode)
-
-  const loadEmailSummary = useCallback(async () => {
-    try {
-      const response = await emailAPI.getInbox(10, false)
-      if (response.data) {
-        setEmailSummary(response.data)
-      }
-    } catch (err) {
-      console.error('Error loading email summary:', err)
-      // On error, UI will show empty state prompting user to authenticate
-    }
-  }, [])
-
-  const loadTeamsSummary = useCallback(async () => {
-    try {
-      const response = await teamsAPI.getMessages(10)
-      if (response.data) {
-        setTeamsSummary(response.data)
-      }
-    } catch (err) {
-      console.error('Error loading Teams summary:', err)
-      // On error, UI will show empty state prompting user to authenticate
-    }
-  }, [])
-
-  const loadLatestMeetings = useCallback(async () => {
-    setLoadingMeetings(true)
-    try {
-      // Add timeout to prevent hanging - 5 seconds should be enough for local DB
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Request timeout')), 5000)
-      )
-      
-      const response = await Promise.race([
-        transcriptionAPI.listMeetings(),
-        timeoutPromise
-      ])
-      
-      const meetings = response.data.meetings || []
-      // Get the latest 2 meetings (assuming they're sorted by date, most recent first)
-      const latest = meetings.slice(0, 2)
-      setLatestMeetings(latest)
-    } catch (err) {
-      console.error('Error loading latest meetings:', err)
-      // Set empty array on error so UI doesn't show loading forever
-      setLatestMeetings([])
-    } finally {
-      setLoadingMeetings(false)
-    }
-  }, [])
+  const [meetingLoading, setMeetingLoading] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
-    // Load all data in parallel for faster page load
-    Promise.all([
-      loadEmailSummary(),
-      loadTeamsSummary(),
-      loadLatestMeetings()
-    ]).catch(err => {
-      console.error('Error loading home page data:', err)
-    })
-  }, [loadEmailSummary, loadTeamsSummary, loadLatestMeetings])
+    let active = true
+
+    const loadEmails = async () => {
+      setLoadingEmails(true)
+      try {
+        const response = await emailAPI.getInbox(8, false, false, false)
+        if (active) setEmails(response.data)
+      } catch (error) {
+        if (active) setEmails(null)
+      } finally {
+        if (active) setLoadingEmails(false)
+      }
+    }
+
+    const loadTeams = async () => {
+      setLoadingTeams(true)
+      try {
+        const response = await teamsAPI.getMessages(8, 'chats', null, null, false, false, false)
+        if (active) setTeams(response.data)
+      } catch (error) {
+        if (active) setTeams(null)
+      } finally {
+        if (active) setLoadingTeams(false)
+      }
+    }
+
+    const loadMeetings = async () => {
+      setLoadingMeetings(true)
+      try {
+        const response = await transcriptionAPI.listMeetings()
+        if (active) setMeetings(response.data?.meetings || [])
+      } catch (error) {
+        if (active) {
+          setMeetings([])
+          setLoadError('Some workspace data could not be loaded. The backend may still be starting up.')
+        }
+      } finally {
+        if (active) setLoadingMeetings(false)
+      }
+    }
+
+    const loadTodos = async () => {
+      setLoadingTodos(true)
+      try {
+        const response = await todoAPI.listTodos()
+        if (active) setTodos(Array.isArray(response.data) ? response.data : [])
+      } catch (error) {
+        if (active) setTodos([])
+      } finally {
+        if (active) setLoadingTodos(false)
+      }
+    }
+
+    loadEmails()
+    loadTeams()
+    loadMeetings()
+    loadTodos()
+
+    return () => {
+      active = false
+    }
+  }, [reloadKey])
+
+  const openTasks = useMemo(() => todos.filter((task) => !task.is_completed), [todos])
+  const recentMeetings = useMemo(() => meetings.slice(0, 4), [meetings])
+  const recentEmails = useMemo(() => (emails?.emails || []).slice(0, 3), [emails])
+  const recentMessages = useMemo(() => (teams?.messages || []).slice(0, 3), [teams])
+
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const dateLabel = new Date().toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  })
+
+  const stats = [
+    {
+      label: 'Unread email',
+      value: emails?.unread ?? 0,
+      helper: 'Across your Outlook inbox',
+      icon: <EmailRoundedIcon sx={{ fontSize: 20 }} />,
+      tone: '#0F766E',
+      background: 'rgba(15, 118, 110, 0.1)',
+      to: '/email',
+      loading: loadingEmails,
+    },
+    {
+      label: 'Teams messages',
+      value: teams?.total_messages ?? 0,
+      helper: 'Recent chats and mentions',
+      icon: <GroupsRoundedIcon sx={{ fontSize: 20 }} />,
+      tone: '#B45309',
+      background: 'rgba(180, 83, 9, 0.1)',
+      to: '/teams',
+      loading: loadingTeams,
+    },
+    {
+      label: 'Open tasks',
+      value: openTasks.length,
+      helper: 'Items that need attention',
+      icon: <TaskAltRoundedIcon sx={{ fontSize: 20 }} />,
+      tone: '#0369A1',
+      background: 'rgba(3, 105, 161, 0.1)',
+      to: '/todos',
+      loading: loadingTodos,
+    },
+    {
+      label: 'Meetings',
+      value: meetings.length,
+      helper: 'Captured in your workspace',
+      icon: <MicRoundedIcon sx={{ fontSize: 20 }} />,
+      tone: '#7C3AED',
+      background: 'rgba(124, 58, 237, 0.1)',
+      to: '/meetings',
+      loading: loadingMeetings,
+    },
+  ]
 
   const handleMeetingClick = async (meeting) => {
-    setLoading(true)
-    setError(null)
+    setSelectedMeeting(meeting)
+    setMeetingDialogOpen(true)
+    setMeetingLoading(true)
     try {
-      // Fetch full meeting details including MOM, FAQs, email draft, etc.
       const response = await transcriptionAPI.getSessionDetails(meeting.id)
       setSelectedMeeting(response.data)
-      setMeetingDialogOpen(true)
-    } catch (err) {
-      console.error('Error loading meeting details:', err)
-      // Fallback to the basic meeting data if detailed fetch fails
-      setSelectedMeeting(meeting)
-      setMeetingDialogOpen(true)
-      setError('Could not load full meeting details. Showing available data.')
+    } catch (error) {
+      // Keep the summary data we already have when detailed insights are unavailable.
     } finally {
-      setLoading(false)
+      setMeetingLoading(false)
     }
   }
 
-  const formatDate = (dateString) => {
-    if (!dateString) return 'N/A'
-    try {
-      // Parse the date - if it's UTC (ends with Z or no timezone), convert to local timezone
-      let date
-      if (typeof dateString === 'string') {
-        // If it's an ISO string without timezone, assume UTC
-        if (dateString.endsWith('Z')) {
-          date = new Date(dateString)
-        } else if (dateString.includes('T') && !dateString.includes('+') && !dateString.includes('Z')) {
-          // ISO format without timezone - assume UTC
-          date = new Date(dateString + 'Z')
-        } else {
-          date = new Date(dateString)
-        }
-      } else {
-        date = new Date(dateString)
-      }
-      
-      // Use machine's local timezone for display
-      return date.toLocaleString(undefined, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZoneName: 'short'
-      })
-    } catch {
-      return dateString
-    }
-  }
-
-  const startTranscription = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const response = await transcriptionAPI.startSession('New Meeting')
-      setActiveSession(response.data)
-    } catch (err) {
-      setError('Failed to start transcription: ' + err.message)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const stopTranscription = async () => {
-    if (!activeSession) return
-    
-    setLoading(true)
-    try {
-      await transcriptionAPI.stopSession(activeSession.id)
-      setActiveSession(null)
-    } catch (err) {
-      setError('Failed to stop transcription: ' + err.message)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const generateMOM = async () => {
-    if (!activeSession) return
-    
-    setLoading(true)
-    try {
-      const response = await aiAPI.processTranscript(activeSession.id)
-      setMom(response.data)
-    } catch (err) {
-      setError('Failed to generate MOM: ' + err.message)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleContextMenu = (event, item, sourceType = 'action_item') => {
-    event.preventDefault()
-    setContextMenu({
-      open: true,
-      anchorEl: event.currentTarget,
-      data: item
-    })
-  }
-
-  const handleCloseContextMenu = () => {
-    setContextMenu({ open: false, anchorEl: null, data: null })
-  }
+  const heroQuickStats = [
+    { label: 'Unread email', value: emails?.unread ?? 0, loading: loadingEmails },
+    { label: 'Open tasks', value: openTasks.length, loading: loadingTodos },
+    { label: 'Recent meetings', value: meetings.length, loading: loadingMeetings },
+  ]
 
   return (
     <Box>
-      <Typography 
-        variant="h4" 
-        gutterBottom
-        sx={{ 
-          mb: 3,
-          fontWeight: 700,
-          color: 'text.primary',
-        }}
-      >
-        Home
-      </Typography>
-
-      {/* App Summary */}
-      <Paper
-        elevation={0}
+      <Box
         sx={{
-          p: 2,
-          mb: 3,
-          background: mode === 'dark' 
-            ? 'linear-gradient(135deg, #1E3A3A 0%, #2A3A3A 100%)'
-            : 'linear-gradient(135deg, #E8F5E9 0%, #F1F8E9 100%)',
-          borderLeft: '4px solid',
-          borderLeftColor: 'primary.main',
-          borderRadius: 2,
+          position: 'relative',
+          overflow: 'hidden',
+          borderRadius: '28px',
+          p: { xs: 3, sm: 4, md: 4.5 },
+          mb: 4,
+          color: '#F0FDFA',
+          background:
+            'linear-gradient(135deg, #0B2A25 0%, #115E59 52%, #0F766E 100%)',
+          boxShadow: '0 40px 90px -52px rgba(15, 118, 110, 0.85)',
         }}
       >
-        <Typography 
-          variant="h6" 
-          gutterBottom
-          sx={{ 
-            fontWeight: 600,
-            color: 'text.primary',
-            mb: 1.5,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1,
-            fontSize: '1rem',
+        <Box
+          sx={{
+            position: 'absolute',
+            width: 340,
+            height: 340,
+            borderRadius: '50%',
+            border: '1px solid rgba(94, 234, 212, 0.16)',
+            top: -150,
+            right: -70,
+            pointerEvents: 'none',
           }}
-        >
-          <AutoAwesomeIcon sx={{ color: 'primary.main', fontSize: '1.2rem' }} />
-          About MeetingMind
-        </Typography>
-        <Typography 
-          variant="body2" 
-          sx={{ 
-            color: 'text.secondary',
-            lineHeight: 1.6,
-            fontSize: '0.875rem',
+        />
+        <Box
+          sx={{
+            position: 'absolute',
+            width: 230,
+            height: 230,
+            borderRadius: '50%',
+            border: '1px solid rgba(94, 234, 212, 0.12)',
+            bottom: -120,
+            right: 130,
+            pointerEvents: 'none',
           }}
-        >
-          MeetingMind is an open-source, AI-powered meeting and workday intelligence platform that helps you stay on top of your professional communications. 
-          The app automatically transcribes meetings, generates intelligent summaries and action items, analyzes your email inbox, and monitors 
-          Microsoft Teams messages. With AI-driven insights, you can quickly identify urgent items, track action items, and never miss important 
-          information across all your communication channels.
-        </Typography>
-      </Paper>
+        />
+        <Box
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            background: 'radial-gradient(circle at 82% 18%, rgba(94, 234, 212, 0.18), transparent 36%)',
+            pointerEvents: 'none',
+          }}
+        />
 
-      {error && (
-        <Alert 
-          severity="error" 
-          sx={{ 
-            mb: 3,
-            borderRadius: 2,
-          }} 
-          onClose={() => setError(null)}
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={{ xs: 3, md: 5 }}
+          alignItems={{ xs: 'flex-start', md: 'stretch' }}
+          justifyContent="space-between"
+          sx={{ position: 'relative' }}
         >
-          {error}
+          <Box sx={{ maxWidth: 640 }}>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <BoltRoundedIcon sx={{ fontSize: 15, color: '#5EEAD4' }} />
+              <Typography variant="overline" sx={{ color: '#99F6E4', fontSize: '0.62rem' }}>
+                {dateLabel}
+              </Typography>
+            </Stack>
+            <Typography
+              variant="h3"
+              sx={{
+                color: '#F0FDFA',
+                mt: 1,
+                mb: 1.5,
+                fontSize: { xs: '2.05rem', sm: '2.5rem', md: '2.95rem' },
+                letterSpacing: '-0.045em',
+              }}
+            >
+              {greeting}.
+            </Typography>
+            <Typography
+              sx={{
+                color: 'rgba(209, 250, 245, 0.76)',
+                fontSize: { xs: '0.95rem', md: '1.02rem' },
+                lineHeight: 1.7,
+                maxWidth: 560,
+              }}
+            >
+              Your meetings, inbox, and tasks in one calm place. Start a recording or pick up the conversation
+              where you left off.
+            </Typography>
+
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 3.25 }}>
+              <Button
+                variant="contained"
+                onClick={() => navigate('/transcription')}
+                startIcon={<MicRoundedIcon />}
+                sx={{
+                  backgroundColor: '#F0FDFA',
+                  color: '#0B2A25',
+                  px: 2.25,
+                  '&:hover': { backgroundColor: '#CCFBF1' },
+                }}
+              >
+                Start a meeting
+              </Button>
+              <Button
+                variant="outlined"
+                onClick={() => navigate('/email')}
+                startIcon={<InboxRoundedIcon />}
+                sx={{
+                  color: '#F0FDFA',
+                  borderColor: 'rgba(240, 253, 250, 0.28)',
+                  px: 2.25,
+                  '&:hover': {
+                    borderColor: '#99F6E4',
+                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                  },
+                }}
+              >
+                Open inbox
+              </Button>
+            </Stack>
+          </Box>
+
+          <Box sx={{ width: { xs: '100%', md: 310 }, flexShrink: 0, alignSelf: { xs: 'stretch', md: 'center' } }}>
+            <Box
+              sx={{
+                borderRadius: '18px',
+                border: '1px solid rgba(240, 253, 250, 0.14)',
+                backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                backdropFilter: 'blur(14px)',
+                p: 2.25,
+              }}
+            >
+              <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.25 }}>
+                <Typography
+                  sx={{
+                    fontSize: '0.66rem',
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: 'rgba(209, 250, 245, 0.55)',
+                    fontWeight: 700,
+                  }}
+                >
+                  Today at a glance
+                </Typography>
+                <Box
+                  sx={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    backgroundColor: '#5EEAD4',
+                    boxShadow: '0 0 12px rgba(94, 234, 212, 0.9)',
+                  }}
+                />
+              </Stack>
+              {heroQuickStats.map((row, index) => (
+                <Stack
+                  key={row.label}
+                  direction="row"
+                  justifyContent="space-between"
+                  alignItems="center"
+                  sx={{
+                    py: 1.05,
+                    borderTop: index === 0 ? 'none' : '1px solid rgba(240, 253, 250, 0.1)',
+                  }}
+                >
+                  <Typography sx={{ color: 'rgba(209, 250, 245, 0.7)', fontSize: '0.8rem' }}>
+                    {row.label}
+                  </Typography>
+                  {row.loading ? (
+                    <Skeleton variant="text" width={28} sx={{ bgcolor: 'rgba(240,253,250,0.15)' }} />
+                  ) : (
+                    <Typography
+                      sx={{
+                        color: '#F0FDFA',
+                        fontWeight: 800,
+                        fontSize: '1.1rem',
+                        fontFamily: 'Manrope, Inter, sans-serif',
+                        lineHeight: 1,
+                      }}
+                    >
+                      {row.value}
+                    </Typography>
+                  )}
+                </Stack>
+              ))}
+            </Box>
+          </Box>
+        </Stack>
+      </Box>
+
+      {loadError && (
+        <Alert
+          severity="warning"
+          sx={{ mb: 3 }}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              startIcon={<RefreshRoundedIcon />}
+              onClick={() => {
+                setLoadError(null)
+                setReloadKey((key) => key + 1)
+              }}
+            >
+              Retry
+            </Button>
+          }
+        >
+          {loadError}
         </Alert>
       )}
 
-      <Divider sx={{ mb: 3, borderWidth: 2, borderColor: 'primary.light' }} />
-      
-      <Typography 
-        variant="h6" 
-        gutterBottom
-        sx={{ 
-          mb: 3,
-          fontWeight: 700,
-          color: 'text.primary',
-        }}
-      >
-        Quick Access
-      </Typography>
-
-      <Grid container spacing={{ xs: 2, sm: 2.5, md: 3 }}>
-        {/* Transcription Control */}
-        <Grid item xs={12} md={4}>
-          <Card
-            sx={{
-              height: '100%',
-              background: cardBackground,
-              borderLeft: '4px solid',
-              borderLeftColor: 'primary.main',
-              transition: 'all 0.3s ease',
-              '&:hover': {
-                transform: 'translateY(-4px)',
-                boxShadow: mode === 'dark' 
-                  ? '0 4px 16px rgba(38, 166, 154, 0.25)'
-                  : '0 4px 16px rgba(0, 150, 136, 0.15)',
-              },
-            }}
-          >
-            <CardContent sx={{ p: { xs: 2, sm: 2.5, md: 3 }, display: 'flex', flexDirection: 'column', height: '100%', flexGrow: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                  <Box
-                    sx={{
-                      p: 1,
-                      borderRadius: 2,
-                      bgcolor: 'primary.main',
-                      color: 'white',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      boxShadow: '0 2px 8px rgba(0, 150, 136, 0.2)',
-                    }}
-                  >
-                    <MicIcon sx={{ fontSize: '1.2rem' }} />
-                  </Box>
-                <Typography 
-                  variant="h6" 
-                  sx={{ 
-                    fontWeight: 600,
-                    color: 'text.primary',
-                    fontSize: '1rem',
-                  }}
-                >
-                  Meeting Transcription
-                </Typography>
-              </Box>
-              <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                {loadingMeetings ? (
-                  <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                    <CircularProgress size={24} />
-                  </Box>
-                ) : latestMeetings.length > 0 ? (
-                  <Box sx={{ mb: 2 }}>
-                    {latestMeetings.map((meeting) => (
-                      <Card
-                        key={meeting.id}
-                        onClick={() => handleMeetingClick(meeting)}
-                        sx={{
-                          mb: 1.5,
-                          cursor: 'pointer',
-                          background: mode === 'dark' 
-                            ? 'rgba(38, 166, 154, 0.1)'
-                            : 'rgba(0, 150, 136, 0.08)',
-                          border: '1px solid',
-                          borderColor: 'primary.light',
-                          transition: 'all 0.2s ease',
-                          '&:hover': {
-                            transform: 'translateX(4px)',
-                            borderColor: 'primary.main',
-                            boxShadow: mode === 'dark' 
-                              ? '0 2px 8px rgba(38, 166, 154, 0.2)'
-                              : '0 2px 8px rgba(0, 150, 136, 0.15)',
-                          },
-                        }}
-                      >
-                        <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
-                          <Typography 
-                            variant="subtitle2" 
-                            sx={{ 
-                              fontWeight: 600,
-                              color: 'text.primary',
-                              mb: 0.5,
-                            }}
-                          >
-                            {meeting.title || 'Untitled Meeting'}
-                          </Typography>
-                          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-                            <Chip
-                              icon={<CalendarTodayIcon />}
-                              label={formatDate(meeting.started_at)}
-                              size="small"
-                              sx={{ 
-                                fontSize: '0.7rem',
-                                height: '20px',
-                                bgcolor: 'background.default' 
-                              }}
-                            />
-                            {meeting.mom && (
-                              <Chip
-                                icon={<SummarizeIcon />}
-                                label="MOM"
-                                size="small"
-                                sx={{ 
-                                  fontSize: '0.7rem',
-                                  height: '20px',
-                                  bgcolor: 'primary.main', 
-                                  color: 'white' 
-                                }}
-                              />
-                            )}
-                          </Box>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </Box>
-                ) : (
-                    <Typography 
-                    variant="body2" 
-                    color="text.secondary" 
-                    sx={{ 
-                      mb: 2, 
-                      fontSize: { xs: '0.75rem', sm: '0.875rem' },
-                      textAlign: 'center'
-                    }}
-                  >
-                    No recent meetings
-                  </Typography>
-                )}
-                <Box sx={{ mt: 'auto', textAlign: 'center' }}>
-                  <Typography 
-                    variant="body2" 
-                    color="text.secondary" 
-                    sx={{ 
-                      mb: 2, 
-                      fontSize: { xs: '0.75rem', sm: '0.875rem' },
-                      textAlign: 'center'
-                    }}
-                  >
-                    Click to start a new meeting transcription session
-                  </Typography>
-                  <Button
-                    variant="contained"
-                    onClick={() => navigate('/transcription')}
-                    fullWidth
-                    sx={{
-                      bgcolor: 'primary.main',
-                      py: 1.125,
-                      fontSize: { xs: '0.875rem', sm: '0.9rem' },
-                      fontWeight: 600,
-                      textTransform: 'none',
-                      borderRadius: 2,
-                      boxShadow: '0 2px 8px rgba(0, 150, 136, 0.25)',
-                      '&:hover': {
-                        bgcolor: 'primary.dark',
-                        boxShadow: '0 4px 12px rgba(0, 150, 136, 0.35)',
-                        transform: 'translateY(-1px)',
-                      },
-                      transition: 'all 0.2s ease',
-                    }}
-                  >
-                    Start Transcription
-                  </Button>
-                </Box>
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Email Summary */}
-        <Grid item xs={12} md={4}>
-          <Card
-            sx={{
-              height: '100%',
-              background: cardBackground,
-              borderLeft: '4px solid',
-              borderLeftColor: 'secondary.main',
-              transition: 'all 0.3s ease',
-              '&:hover': {
-                transform: 'translateY(-4px)',
-                boxShadow: mode === 'dark' 
-                  ? '0 4px 16px rgba(38, 166, 154, 0.25)'
-                  : '0 4px 16px rgba(0, 150, 136, 0.15)',
-              },
-            }}
-          >
-            <CardContent sx={{ p: { xs: 1.875, sm: 2.375 }, display: 'flex', flexDirection: 'column', height: '100%', flexGrow: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.625, mt: 0.125 }}>
-                <Box
-                  sx={{
-                    p: 1,
-                    borderRadius: 2,
-                    bgcolor: 'secondary.main',
-                    color: 'white',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: '0 2px 8px rgba(0, 150, 136, 0.2)',
-                  }}
-                >
-                  <EmailIcon sx={{ fontSize: '1.2rem' }} />
-                </Box>
-                <Typography 
-                  variant="h6" 
-                  sx={{ 
-                    fontWeight: 600,
-                    color: 'text.primary',
-                    fontSize: '1rem',
-                  }}
-                >
-                  Email Summary
-                </Typography>
-              </Box>
-              {emailSummary && emailSummary.total_emails > 0 ? (
-                <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                  <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
-                    <Chip 
-                      label={`Total: ${emailSummary.total_emails}`}
-                      sx={{ bgcolor: 'background.default', fontWeight: 500 }}
-                    />
-                    <Chip 
-                      label={`Unread: ${emailSummary.unread}`}
-                      sx={{ 
-                        bgcolor: 'primary.main',
-                        color: 'white',
-                        fontWeight: 600,
-                        boxShadow: '0 1px 3px rgba(0, 150, 136, 0.2)',
-                      }}
-                    />
-                    <Chip 
-                      label={`Urgent: ${emailSummary.urgent}`}
-                      sx={{ 
-                        bgcolor: 'error.main',
-                        color: 'white',
-                        fontWeight: 600,
-                        boxShadow: '0 1px 3px rgba(255, 82, 82, 0.2)',
-                      }}
-                    />
-                  </Box>
-                  {emailSummary.mailbox_summary && (
-                    <Box 
-                      sx={{ 
-                        mb: 2,
-                        p: 1.5,
-                        bgcolor: mode === 'dark' ? 'rgba(38, 166, 154, 0.1)' : 'rgba(0, 150, 136, 0.08)',
-                        borderRadius: 2,
-                        borderLeft: '3px solid',
-                        borderLeftColor: 'primary.main',
-                      }}
-                    >
-                      <Typography 
-                        variant="body2" 
-                        sx={{ 
-                          color: 'text.primary',
-                          lineHeight: 1.6,
-                          fontSize: '0.8rem',
-                          fontStyle: 'italic',
-                        }}
-                      >
-                        {emailSummary.mailbox_summary}
-                      </Typography>
-                    </Box>
-                  )}
-                  {emailSummary.pending_approvals > 0 && (
-                    <Alert 
-                      severity="warning" 
-                      sx={{ 
-                        mt: 2,
-                        mb: 2,
-                        borderRadius: 2,
-                        bgcolor: mode === 'dark' ? 'rgba(255, 152, 0, 0.15)' : 'rgba(255, 152, 0, 0.1)',
-                      }}
-                    >
-                      {emailSummary.pending_approvals} pending approvals
-                    </Alert>
-                  )}
-                  <Box sx={{ mt: 'auto' }}>
-                    <Button
-                      variant="contained"
-                      onClick={() => navigate('/email')}
-                      fullWidth
-                      sx={{
-                        mt: 2,
-                        bgcolor: 'primary.main',
-                        py: 1.25,
-                        fontSize: { xs: '0.875rem', sm: '0.9rem' },
-                        fontWeight: 600,
-                        textTransform: 'none',
-                        borderRadius: 2,
-                        boxShadow: '0 2px 8px rgba(0, 150, 136, 0.25)',
-                        '&:hover': {
-                          bgcolor: 'primary.dark',
-                          boxShadow: '0 4px 12px rgba(0, 150, 136, 0.35)',
-                          transform: 'translateY(-1px)',
-                        },
-                        transition: 'all 0.2s ease',
-                      }}
-                    >
-                      View Details
-                    </Button>
-                  </Box>
-                </Box>
-              ) : (
-                <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                  <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', py: 3 }}>
-                    <InboxIcon sx={{ fontSize: 36, color: 'text.secondary', mb: 1, opacity: 0.5 }} />
-                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.875rem', mb: 2, textAlign: 'center' }}>
-                      No email data available
-                    </Typography>
-                  </Box>
-                  <Box sx={{ mt: 'auto' }}>
-                    <Button
-                      variant="contained"
-                      onClick={() => navigate('/email')}
-                      fullWidth
-                      sx={{
-                        mt: 2,
-                        bgcolor: 'primary.main',
-                        py: 1.25,
-                        fontSize: { xs: '0.875rem', sm: '0.9rem' },
-                        fontWeight: 600,
-                        textTransform: 'none',
-                        borderRadius: 2,
-                        boxShadow: '0 2px 8px rgba(0, 150, 136, 0.25)',
-                        '&:hover': {
-                          bgcolor: 'primary.dark',
-                          boxShadow: '0 4px 12px rgba(0, 150, 136, 0.35)',
-                          transform: 'translateY(-1px)',
-                        },
-                        transition: 'all 0.2s ease',
-                      }}
-                    >
-                      View Details
-                    </Button>
-                  </Box>
-                </Box>
-              )}
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Teams Summary */}
-        <Grid item xs={12} md={4}>
-          <Card
-            sx={{
-              height: '100%',
-              background: cardBackground,
-              borderLeft: '4px solid',
-              borderLeftColor: 'secondary.main',
-              transition: 'all 0.3s ease',
-              '&:hover': {
-                transform: 'translateY(-4px)',
-                boxShadow: mode === 'dark' 
-                  ? '0 4px 16px rgba(38, 166, 154, 0.25)'
-                  : '0 4px 16px rgba(0, 150, 136, 0.15)',
-              },
-            }}
-          >
-            <CardContent sx={{ p: { xs: 1.875, sm: 2.375 }, display: 'flex', flexDirection: 'column', height: '100%', flexGrow: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.625, mt: 0.125 }}>
-                <Box
-                  sx={{
-                    p: 1,
-                    borderRadius: 2,
-                    bgcolor: 'secondary.main',
-                    color: 'white',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: '0 2px 8px rgba(0, 150, 136, 0.2)',
-                  }}
-                >
-                  <GroupsIcon sx={{ fontSize: '1.2rem' }} />
-                </Box>
-                <Typography 
-                  variant="h6" 
-                  sx={{ 
-                    fontWeight: 600,
-                    color: 'text.primary',
-                    fontSize: '1rem',
-                  }}
-                >
-                  Teams Summary
-                </Typography>
-              </Box>
-              {teamsSummary && teamsSummary.total_messages > 0 ? (
-                <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                  <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
-                    <Chip 
-                      label={`Total: ${teamsSummary.total_messages}`}
-                      sx={{ bgcolor: 'background.default', fontWeight: 500 }}
-                    />
-                    {teamsSummary.unread > 0 && (
-                      <Chip 
-                        label={`Unread: ${teamsSummary.unread}`}
-                        sx={{ 
-                          bgcolor: 'primary.main',
-                          color: 'white',
-                          fontWeight: 600,
-                          boxShadow: '0 1px 3px rgba(0, 150, 136, 0.2)',
-                        }}
-                      />
-                    )}
-                    {teamsSummary.urgent > 0 && (
-                      <Chip 
-                        label={`Urgent: ${teamsSummary.urgent}`}
-                        sx={{ 
-                          bgcolor: 'error.main',
-                          color: 'white',
-                          fontWeight: 600,
-                          boxShadow: '0 1px 3px rgba(255, 82, 82, 0.2)',
-                        }}
-                      />
-                    )}
-                  </Box>
-                  {teamsSummary.teams_summary && (
-                    <Box 
-                      sx={{ 
-                        mb: 2,
-                        p: 1.5,
-                        bgcolor: mode === 'dark' ? 'rgba(38, 166, 154, 0.1)' : 'rgba(0, 150, 136, 0.08)',
-                        borderRadius: 2,
-                        borderLeft: '3px solid',
-                        borderLeftColor: 'primary.main',
-                      }}
-                    >
-                      <Typography 
-                        variant="body2" 
-                        sx={{ 
-                          color: 'text.primary',
-                          lineHeight: 1.6,
-                          fontSize: '0.8rem',
-                          fontStyle: 'italic',
-                        }}
-                      >
-                        {teamsSummary.teams_summary}
-                      </Typography>
-                    </Box>
-                  )}
-                  <Box sx={{ mt: 'auto' }}>
-                    <Button
-                      variant="contained"
-                      onClick={() => navigate('/teams')}
-                      fullWidth
-                      sx={{
-                        mt: 1.25,
-                        mb: 0.25,
-                        bgcolor: 'primary.main',
-                        py: 1.25,
-                        fontSize: { xs: '0.875rem', sm: '0.9rem' },
-                        fontWeight: 600,
-                        textTransform: 'none',
-                        borderRadius: 2,
-                        boxShadow: '0 2px 8px rgba(0, 150, 136, 0.25)',
-                        '&:hover': {
-                          bgcolor: 'primary.dark',
-                          boxShadow: '0 4px 12px rgba(0, 150, 136, 0.35)',
-                          transform: 'translateY(-1px)',
-                        },
-                        transition: 'all 0.2s ease',
-                      }}
-                    >
-                      View Details
-                    </Button>
-                  </Box>
-                </Box>
-              ) : (
-                <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                  <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', py: 3 }}>
-                    <GroupsIcon sx={{ fontSize: 36, color: 'text.secondary', mb: 1, opacity: 0.5 }} />
-                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.875rem', mb: 2, textAlign: 'center' }}>
-                      No Teams data available
-                    </Typography>
-                  </Box>
-                  <Box sx={{ mt: 'auto' }}>
-                    <Button
-                      variant="contained"
-                      onClick={() => navigate('/teams')}
-                      fullWidth
-                      sx={{
-                        mt: 2,
-                        bgcolor: 'primary.main',
-                        py: 1.25,
-                        fontSize: { xs: '0.875rem', sm: '0.9rem' },
-                        fontWeight: 600,
-                        textTransform: 'none',
-                        borderRadius: 2,
-                        boxShadow: '0 2px 8px rgba(0, 150, 136, 0.25)',
-                        '&:hover': {
-                          bgcolor: 'primary.dark',
-                          boxShadow: '0 4px 12px rgba(0, 150, 136, 0.35)',
-                          transform: 'translateY(-1px)',
-                        },
-                        transition: 'all 0.2s ease',
-                      }}
-                    >
-                      View Details
-                    </Button>
-                  </Box>
-                </Box>
-              )}
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* MOM Preview */}
-        {mom && mom.mom && (
-          <Grid item xs={12}>
+      <Grid container spacing={2.25} sx={{ mb: 4 }}>
+        {stats.map((stat) => (
+          <Grid item xs={6} md={3} key={stat.label}>
             <Card
+              onClick={() => navigate(stat.to)}
               sx={{
-                background: highlightCardBackground,
-                border: '2px solid',
-                borderColor: 'primary.main',
-                boxShadow: mode === 'dark' 
-                  ? '0 2px 8px rgba(38, 166, 154, 0.2)'
-                  : '0 2px 8px rgba(0, 150, 136, 0.1)',
+                height: '100%',
+                cursor: 'pointer',
+                '&:hover': { transform: 'translateY(-2px)' },
               }}
             >
-              <CardContent sx={{ p: { xs: 2, sm: 2.5, md: 3 }, display: 'flex', flexDirection: 'column', height: '100%' }}>
-                <Typography 
-                  variant="h6" 
-                  gutterBottom
-                  sx={{ 
-                    fontWeight: 600,
-                    color: 'primary.dark',
-                    mb: 2,
-                  }}
-                >
-                  Minutes of Meeting
-                </Typography>
-                <Box 
-                  sx={{ 
-                    p: 2, 
-                    bgcolor: 'background.paper', 
-                    borderRadius: 2,
-                    mb: 2,
-                    border: '1px solid',
-                    borderColor: 'secondary.light',
-                  }}
-                >
-                  <Typography variant="body2" paragraph sx={{ color: 'text.primary', lineHeight: 1.7, m: 0 }}>
-                    {mom.mom.summary || 'No summary available'}
-                  </Typography>
-                </Box>
-                {mom.mom.action_items && mom.mom.action_items.length > 0 && (
-                  <Box sx={{ mt: 2 }}>
-                    <Typography 
-                      variant="subtitle2" 
-                      gutterBottom
-                      sx={{ 
-                        fontWeight: 600,
-                        color: 'text.primary',
-                        mb: 1.5,
-                      }}
-                    >
-                      Action Items:
-                    </Typography>
-                    <Box 
-                      component="ul" 
-                      sx={{ 
-                        listStyle: 'none',
-                        p: 0,
-                        m: 0,
-                        '& li': {
-                          p: 1.5,
-                          mb: 1,
-                          bgcolor: 'background.default',
-                          borderRadius: 2,
-                          borderLeft: '3px solid',
-                          borderLeftColor: 'primary.main',
-                        }
-                      }}
-                    >
-                      {mom.mom.action_items.map((item, idx) => (
-                        <li 
-                          key={idx}
-                          onContextMenu={(e) => handleContextMenu(e, item, 'action_item')}
-                          style={{ cursor: 'context-menu' }}
-                        >
-                          <Typography variant="body2" sx={{ fontWeight: 500, mb: 0.5 }}>
-                            {item.task}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            Owner: {item.owner || 'Unassigned'}
-                          </Typography>
-                        </li>
-                      ))}
-                    </Box>
+              <CardContent sx={{ p: { xs: 2, md: 2.5 }, '&:last-child': { pb: { xs: 2, md: 2.5 } } }}>
+                <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1.75 }}>
+                  <Box
+                    sx={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: '12px',
+                      display: 'grid',
+                      placeItems: 'center',
+                      backgroundColor: stat.background,
+                      color: stat.tone,
+                    }}
+                  >
+                    {stat.icon}
                   </Box>
+                  <ArrowForwardRoundedIcon sx={{ color: 'text.disabled', fontSize: 18 }} />
+                </Stack>
+                {stat.loading ? (
+                  <Skeleton variant="text" width={64} height={42} />
+                ) : (
+                  <Typography
+                    variant="h4"
+                    sx={{
+                      fontSize: { xs: '1.7rem', md: '2rem' },
+                      lineHeight: 1,
+                      letterSpacing: '-0.04em',
+                    }}
+                  >
+                    {stat.value}
+                  </Typography>
                 )}
+                <Typography variant="body2" sx={{ fontWeight: 700, mt: 0.75 }}>
+                  {stat.label}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: { xs: 'none', sm: 'block' }, mt: 0.25 }}
+                >
+                  {stat.helper}
+                </Typography>
               </CardContent>
             </Card>
           </Grid>
-        )}
+        ))}
       </Grid>
 
-      {/* Meeting Details Dialog */}
-      <Dialog
-        open={meetingDialogOpen}
-        onClose={() => setMeetingDialogOpen(false)}
-        maxWidth="md"
-        fullWidth
-        PaperProps={{
-          sx: {
-            background: cardBackground,
-            borderRadius: 3,
-          }
-        }}
-      >
-        {selectedMeeting && (
-          <>
-            <DialogTitle 
-              sx={{ 
-                pb: 1,
-                bgcolor: 'primary.main',
-                color: 'white',
-                fontWeight: 600,
-                background: 'linear-gradient(135deg, #009688 0%, #00796B 100%)',
-              }}
-            >
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                  {selectedMeeting.title || 'Untitled Meeting'}
-                </Typography>
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                  <Chip
-                    icon={<CalendarTodayIcon />}
-                    label={`Started: ${formatDate(selectedMeeting.started_at)}`}
-                    size="small"
-                    sx={{ bgcolor: 'background.default' }}
+      <Grid container spacing={3}>
+        <Grid item xs={12} lg={7}>
+          <Card sx={{ height: '100%' }}>
+            <CardContent sx={{ p: { xs: 2.25, md: 3 }, '&:last-child': { pb: { xs: 2.25, md: 3 } } }}>
+              <SectionHeader
+                icon={<MicRoundedIcon sx={{ fontSize: 19 }} />}
+                title="Recent meetings"
+                subtitle="Your latest recorded conversations"
+                actionLabel="View all"
+                onAction={() => navigate('/meetings')}
+              />
+
+              <Box sx={{ mt: 2 }}>
+                {loadingMeetings ? (
+                  <Stack spacing={1.25}>
+                    {[0, 1, 2].map((item) => (
+                      <Skeleton key={item} variant="rounded" height={64} />
+                    ))}
+                  </Stack>
+                ) : recentMeetings.length > 0 ? (
+                  <Stack spacing={0.5}>
+                    {recentMeetings.map((meeting) => (
+                      <MeetingRow key={meeting.id} meeting={meeting} onClick={handleMeetingClick} />
+                    ))}
+                  </Stack>
+                ) : (
+                  <EmptyState
+                    icon={<MicRoundedIcon />}
+                    title="No meetings yet"
+                    description="Start a recording or upload a transcript to create your first meeting workspace."
+                    actionLabel="Start a meeting"
+                    onAction={() => navigate('/transcription')}
                   />
-                  {selectedMeeting.ended_at && (
-                    <Chip
-                      icon={<CalendarTodayIcon />}
-                      label={`Ended: ${formatDate(selectedMeeting.ended_at)}`}
-                      size="small"
-                      sx={{ bgcolor: 'background.default' }}
+                )}
+              </Box>
+            </CardContent>
+          </Card>
+        </Grid>
+
+        <Grid item xs={12} lg={5}>
+          <Stack spacing={3}>
+            <Card>
+              <CardContent sx={{ p: { xs: 2.25, md: 3 }, '&:last-child': { pb: { xs: 2.25, md: 3 } } }}>
+                <SectionHeader
+                  icon={<InboxRoundedIcon sx={{ fontSize: 19 }} />}
+                  title="Priority inbox"
+                  subtitle="Messages most likely to need you"
+                  actionLabel="Open inbox"
+                  onAction={() => navigate('/email')}
+                />
+                <Box sx={{ mt: 2 }}>
+                  {loadingEmails ? (
+                    <Stack spacing={1.25}>
+                      {[0, 1, 2].map((item) => (
+                        <Skeleton key={item} variant="rounded" height={58} />
+                      ))}
+                    </Stack>
+                  ) : recentEmails.length > 0 ? (
+                    <Stack spacing={0.25}>
+                      {recentEmails.map((email, index) => (
+                        <React.Fragment key={email.id || `${email.subject}-${index}`}>
+                          <EmailRow email={email} onClick={() => navigate('/email')} />
+                          {index < recentEmails.length - 1 && <Divider sx={{ mx: 1.25 }} />}
+                        </React.Fragment>
+                      ))}
+                    </Stack>
+                  ) : (
+                    <EmptyState
+                      icon={<InboxRoundedIcon />}
+                      title="Inbox is quiet"
+                      description="Connect Microsoft 365 to bring Outlook messages into your workspace."
+                      actionLabel="Connect account"
+                      onAction={() => navigate('/email')}
                     />
                   )}
                 </Box>
-              </Box>
-            </DialogTitle>
-            <DialogContent>
-              <Box sx={{ mt: 1 }}>
-                {/* Show message if no details available */}
-                {!selectedMeeting.mom && 
-                 !selectedMeeting.faqs && 
-                 !selectedMeeting.email_draft && 
-                 !selectedMeeting.full_transcript && 
-                 !selectedMeeting.transcript && (
-                  <Alert severity="info" sx={{ mb: 2 }}>
-                    This meeting doesn't have detailed information yet. Generate a summary or process the transcript to see MOM, FAQs, and other details.
-                  </Alert>
-                )}
-                
-                {/* MOM Section */}
-                {selectedMeeting.mom && (
-                  <Accordion defaultExpanded sx={{ mb: 2, bgcolor: 'background.default' }}>
-                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <SummarizeIcon sx={{ color: 'primary.main' }} />
-                        <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                          Minutes of Meeting
-                        </Typography>
-                      </Box>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                      <Box sx={{ mb: 2 }}>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
-                          Summary
-                        </Typography>
-                        <Paper sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 2 }}>
-                          <Typography variant="body2" sx={{ lineHeight: 1.7 }}>
-                            {selectedMeeting.mom.summary || 'No summary available'}
-                          </Typography>
-                        </Paper>
-                      </Box>
+              </CardContent>
+            </Card>
 
-                      {selectedMeeting.mom.decisions && selectedMeeting.mom.decisions.length > 0 && (
-                        <Box sx={{ mb: 2 }}>
-                          <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
-                            Decisions
-                          </Typography>
-                          {selectedMeeting.mom.decisions.map((decision, idx) => (
-                            <Paper key={idx} sx={{ p: 1.5, mb: 1, bgcolor: 'background.paper', borderRadius: 2, borderLeft: '3px solid', borderLeftColor: 'primary.main' }}>
-                              <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                {decision.decision || 'No decision text'}
-                              </Typography>
-                              {decision.context && (
-                                <Typography variant="caption" color="text.secondary">
-                                  {decision.context}
-                                </Typography>
-                              )}
-                            </Paper>
-                          ))}
-                        </Box>
-                      )}
-
-                      {selectedMeeting.mom.action_items && selectedMeeting.mom.action_items.length > 0 && (
-                        <Box>
-                          <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
-                            Action Items
-                          </Typography>
-                          {selectedMeeting.mom.action_items.map((item, idx) => (
-                            <Paper 
-                              key={idx} 
-                              onContextMenu={(e) => handleContextMenu(e, item, 'action_item')}
-                              sx={{ 
-                                p: 1.5, 
-                                mb: 1, 
-                                bgcolor: 'background.paper', 
-                                borderRadius: 2, 
-                                borderLeft: '3px solid', 
-                                borderLeftColor: 'primary.main',
-                                cursor: 'context-menu',
-                              }}
-                            >
-                              <Typography variant="body2" sx={{ fontWeight: 500, mb: 0.5 }}>
-                                {item.task || 'No task description'}
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary">
-                                Owner: {item.owner || 'Unassigned'} | Deadline: {item.deadline || 'TBD'} | Priority: {item.priority || 'Medium'}
-                              </Typography>
-                            </Paper>
-                          ))}
-                        </Box>
-                      )}
-                    </AccordionDetails>
-                  </Accordion>
-                )}
-
-                {/* FAQs Section */}
-                {selectedMeeting.faqs && selectedMeeting.faqs.length > 0 && (
-                  <Accordion sx={{ mb: 2, bgcolor: 'background.default' }}>
-                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <QuestionAnswerIcon sx={{ color: 'secondary.main' }} />
-                        <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                          FAQs ({selectedMeeting.faqs.length})
-                        </Typography>
-                      </Box>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                      {selectedMeeting.faqs.map((faq, idx) => (
-                        <Paper key={idx} sx={{ p: 2, mb: 2, bgcolor: 'background.paper', borderRadius: 2 }}>
-                          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'primary.dark', mb: 1 }}>
-                            Q: {faq.question || 'No question'}
-                          </Typography>
-                          <Typography variant="body2" sx={{ lineHeight: 1.7 }}>
-                            A: {faq.answer || 'No answer'}
-                          </Typography>
-                          {faq.context && (
-                            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-                              Context: {faq.context}
-                            </Typography>
-                          )}
-                        </Paper>
+            <Card>
+              <CardContent sx={{ p: { xs: 2.25, md: 3 }, '&:last-child': { pb: { xs: 2.25, md: 3 } } }}>
+                <SectionHeader
+                  icon={<TaskAltRoundedIcon sx={{ fontSize: 19 }} />}
+                  title="Open tasks"
+                  subtitle="A short list to keep momentum"
+                  actionLabel="View tasks"
+                  onAction={() => navigate('/todos')}
+                />
+                <Box sx={{ mt: 2 }}>
+                  {loadingTodos ? (
+                    <Stack spacing={1.25}>
+                      {[0, 1, 2].map((item) => (
+                        <Skeleton key={item} variant="rounded" height={54} />
                       ))}
-                    </AccordionDetails>
-                  </Accordion>
-                )}
+                    </Stack>
+                  ) : openTasks.length > 0 ? (
+                    <Stack spacing={0.25}>
+                      {openTasks.slice(0, 3).map((task, index) => (
+                        <React.Fragment key={task.id}>
+                          <TaskRow task={task} onClick={() => navigate('/todos')} />
+                          {index < Math.min(openTasks.length, 3) - 1 && <Divider sx={{ mx: 1.25 }} />}
+                        </React.Fragment>
+                      ))}
+                    </Stack>
+                  ) : (
+                    <EmptyState
+                      icon={<TaskAltRoundedIcon />}
+                      title="You are all caught up"
+                      description="New action items from meetings and messages will appear here."
+                      actionLabel="Add a task"
+                      onAction={() => navigate('/todos')}
+                    />
+                  )}
+                </Box>
+              </CardContent>
+            </Card>
+          </Stack>
+        </Grid>
+      </Grid>
 
-                {/* Email Draft Section */}
-                {selectedMeeting.email_draft && (
-                  <Accordion sx={{ mb: 2, bgcolor: 'background.default' }}>
-                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <EmailIcon sx={{ color: 'success.main' }} />
-                        <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                          Follow-up Email Draft
+      {recentMessages.length > 0 && (
+        <Card sx={{ mt: 3 }}>
+          <CardContent sx={{ p: { xs: 2.25, md: 3 }, '&:last-child': { pb: { xs: 2.25, md: 3 } } }}>
+            <SectionHeader
+              icon={<GroupsRoundedIcon sx={{ fontSize: 19 }} />}
+              title="Teams conversations"
+              subtitle="Recent activity from your chats"
+              actionLabel="Open Teams"
+              onAction={() => navigate('/teams')}
+            />
+            <Grid container spacing={2} sx={{ mt: 0.5 }}>
+              {recentMessages.slice(0, 3).map((message, index) => (
+                <Grid item xs={12} md={4} key={message.id || `message-${index}`}>
+                  <Box
+                    sx={{
+                      p: 1.75,
+                      borderRadius: '14px',
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      height: '100%',
+                      transition: 'border-color 160ms ease, background-color 160ms ease',
+                      '&:hover': { borderColor: 'primary.main', backgroundColor: 'action.hover' },
+                    }}
+                  >
+                    <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                      <Avatar
+                        sx={{
+                          width: 28,
+                          height: 28,
+                          fontSize: '0.68rem',
+                          fontWeight: 800,
+                          backgroundColor: 'primary.light',
+                          color: 'primary.contrastText',
+                        }}
+                      >
+                        {getInitials(message.sender_name || message.sender || message.from || 'Teams')}
+                      </Avatar>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="caption" noWrap sx={{ fontWeight: 700, display: 'block' }}>
+                          {message.sender_name || message.sender || message.from || 'Teams conversation'}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+                          {formatRelative(message.created_at || message.received_at)}
                         </Typography>
                       </Box>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                      <Paper sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 2 }}>
-                        <Typography variant="body2" component="pre" sx={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', lineHeight: 1.7 }}>
-                          To: {selectedMeeting.email_draft.to && selectedMeeting.email_draft.to.length > 0 ? selectedMeeting.email_draft.to.join(', ') : 'N/A'}
-                          {selectedMeeting.email_draft.cc && selectedMeeting.email_draft.cc.length > 0 && (
-                            <>
-                              {'\n'}CC: {selectedMeeting.email_draft.cc.join(', ')}
-                            </>
-                          )}
-                          {'\n'}Subject: {selectedMeeting.email_draft.subject || 'No Subject'}
-                          {'\n\n'}{selectedMeeting.email_draft.body || 'No body content'}
-                        </Typography>
-                      </Paper>
-                    </AccordionDetails>
-                  </Accordion>
-                )}
+                    </Stack>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{
+                        display: '-webkit-box',
+                        WebkitLineClamp: 3,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                        lineHeight: 1.55,
+                      }}
+                    >
+                      {message.content || message.body_preview || message.summary || 'No preview available.'}
+                    </Typography>
+                  </Box>
+                </Grid>
+              ))}
+            </Grid>
+          </CardContent>
+        </Card>
+      )}
 
-                {/* Transcript Section */}
-                {(selectedMeeting.full_transcript || selectedMeeting.transcript) && (
-                  <Accordion sx={{ bgcolor: 'background.default' }}>
-                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                      <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                        Full Transcript
-                      </Typography>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                      <Paper sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 2, maxHeight: 400, overflow: 'auto' }}>
-                        <Typography variant="body2" component="pre" sx={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', lineHeight: 1.7 }}>
-                          {selectedMeeting.full_transcript || selectedMeeting.transcript || 'No transcript available'}
-                        </Typography>
-                      </Paper>
-                    </AccordionDetails>
-                  </Accordion>
-                )}
-              </Box>
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={() => navigate('/meetings')} color="primary">
-                View All Meetings
-              </Button>
-              <Button onClick={() => setMeetingDialogOpen(false)} color="primary" variant="contained">
-                Close
-              </Button>
-            </DialogActions>
-          </>
-        )}
-      </Dialog>
-
-      {/* Context Menu */}
-      <ContextMenu
-        anchorEl={contextMenu.anchorEl}
-        open={contextMenu.open}
-        onClose={handleCloseContextMenu}
-        data={contextMenu.data}
-        sourceType="action_item"
+      <MeetingDetailsDialog
+        open={meetingDialogOpen}
+        onClose={() => setMeetingDialogOpen(false)}
+        meeting={selectedMeeting}
+        loading={meetingLoading}
+        onViewAll={() => {
+          setMeetingDialogOpen(false)
+          navigate('/meetings')
+        }}
       />
     </Box>
   )
 }
 
 export default Home
-

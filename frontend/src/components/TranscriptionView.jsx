@@ -1316,8 +1316,7 @@ const TranscriptionView = () => {
               </Card>
             </Grid>
           </Grid>
-          <Divider sx={{ mb: 4, borderWidth: 2, borderColor: 'primary.light' }} />
-        </>
+          </>
       )}
 
       {/* Transcription Controls - Show when starting new or have active session */}
