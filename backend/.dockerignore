@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite
+*.sqlite3
+.env
+.venv/
+venv/
+.git/
+.gitignore
+*.md
+!requirements.txt
+tests/
+.pytest_cache/
+.coverage
+htmlcov/
