@@ -57,7 +57,7 @@ openai==2.9.0
 openai-whisper==20250625
 packaging==25.0
 paho-mqtt==2.1.0
-pillow==12.0.0
+pillow==13.0.0
 propcache==0.4.1
 proto-plus==1.26.1
 protobuf==6.33.2
