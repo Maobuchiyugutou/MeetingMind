@@ -61,7 +61,7 @@ pillow==12.0.0
 propcache==0.4.1
 proto-plus==1.26.1
 protobuf==6.33.2
-pyasn1==0.6.1
+pyasn1==0.6.5
 pyasn1_modules==0.4.2
 PyAudio==0.2.14
 pycparser==2.23
