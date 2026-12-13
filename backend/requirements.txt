@@ -14,7 +14,7 @@ cachetools==6.2.2
 certifi==2026.10.18
 cffi==2.0.0
 charset-normalizer==3.4.4
-click==8.3.1
+click==8.5.1
 cryptography==46.0.3
 ctranslate2==4.6.2
 deepgram-sdk==5.3.0
