@@ -66,7 +66,7 @@ pyasn1_modules==0.4.2
 PyAudio==0.2.14
 pycparser==2.23
 pydantic==2.12.5
-pydantic-settings==2.12.0
+pydantic-settings==2.14.2
 pydantic_core==2.41.5
 pydub==0.25.1
 PyJWT==2.15.0
