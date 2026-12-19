@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -17,92 +17,92 @@ import {
   Chip,
   List,
   ListItem,
-  ListItemText
-} from '@mui/material'
-import CodeIcon from '@mui/icons-material/Code'
-import CheckCircleIcon from '@mui/icons-material/CheckCircle'
-import OpenInNewIcon from '@mui/icons-material/OpenInNew'
-import RefreshIcon from '@mui/icons-material/Refresh'
-import { aiAPI } from '../services/api'
-import { useTheme } from '../ThemeContext'
+  ListItemText,
+} from "@mui/material";
+import CodeIcon from "@mui/icons-material/Code";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import RefreshIcon from "@mui/icons-material/Refresh";
+import { aiAPI } from "../services/api";
+import { useTheme } from "../ThemeContext";
 
-const JiraConversionDialog = ({ open, onClose, initialText = '' }) => {
-  const { mode } = useTheme()
-  const [inputText, setInputText] = useState('')
-  const [jiraIssueType, setJiraIssueType] = useState('Task')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
-  const [jiraResult, setJiraResult] = useState(null)
-  const [projectKey, setProjectKey] = useState('')
-  const [creatingIssue, setCreatingIssue] = useState(false)
-  const [createdIssue, setCreatedIssue] = useState(null)
-  const [availableProjects, setAvailableProjects] = useState([])
-  const [loadingProjects, setLoadingProjects] = useState(false)
+const JiraConversionDialog = ({ open, onClose, initialText = "" }) => {
+  const { mode } = useTheme();
+  const [inputText, setInputText] = useState("");
+  const [jiraIssueType, setJiraIssueType] = useState("Task");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [jiraResult, setJiraResult] = useState(null);
+  const [projectKey, setProjectKey] = useState("");
+  const [creatingIssue, setCreatingIssue] = useState(false);
+  const [createdIssue, setCreatedIssue] = useState(null);
+  const [availableProjects, setAvailableProjects] = useState([]);
+  const [loadingProjects, setLoadingProjects] = useState(false);
 
-  const cardBackground = mode === 'dark'
-    ? 'linear-gradient(135deg, #1E1E1E 0%, #2A2A2A 100%)'
-    : 'linear-gradient(135deg, #FFFFFF 0%, #F5F7F8 100%)'
+  const cardBackground =
+    mode === "dark"
+      ? "linear-gradient(135deg, #1E1E1E 0%, #2A2A2A 100%)"
+      : "linear-gradient(135deg, #FFFFFF 0%, #F5F7F8 100%)";
 
   // Load available projects when dialog opens
   const loadProjects = async () => {
-    setLoadingProjects(true)
+    setLoadingProjects(true);
     try {
-      const response = await aiAPI.getJiraProjects()
-      setAvailableProjects(response.data.projects || [])
+      const response = await aiAPI.getJiraProjects();
+      setAvailableProjects(response.data.projects || []);
     } catch (err) {
       // Silently fail - user can still enter project key manually
-      console.error('Failed to load JIRA projects:', err)
+      console.error("Failed to load JIRA projects:", err);
     } finally {
-      setLoadingProjects(false)
+      setLoadingProjects(false);
     }
-  }
+  };
 
   // Update input text when dialog opens or initialText changes
   useEffect(() => {
     if (open) {
-      setInputText(initialText || '')
-      setJiraResult(null)
-      setError(null)
-      setCreatedIssue(null)
-      setProjectKey('')
-      loadProjects()
+      setInputText(initialText || "");
+      setJiraResult(null);
+      setError(null);
+      setCreatedIssue(null);
+      setProjectKey("");
+      loadProjects();
     }
-  }, [open, initialText])
+  }, [open, initialText]);
 
   const handleConvertToJira = async () => {
     if (!inputText.trim()) {
-      setError('Please enter text to convert')
-      return
+      setError("Please enter text to convert");
+      return;
     }
-    setLoading(true)
-    setError(null)
+    setLoading(true);
+    setError(null);
     try {
-      const response = await aiAPI.convertToJira(inputText, jiraIssueType)
-      setJiraResult(response.data)
+      const response = await aiAPI.convertToJira(inputText, jiraIssueType);
+      setJiraResult(response.data);
     } catch (err) {
-      setError('Failed to convert to Jira: ' + (err.response?.data?.detail || err.message))
+      setError("Failed to convert to Jira: " + (err.response?.data?.detail || err.message));
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleCreateJiraIssue = async () => {
     if (!jiraResult) {
-      setError('Please convert to JIRA format first')
-      return
+      setError("Please convert to JIRA format first");
+      return;
     }
     if (!projectKey.trim()) {
-      setError('Please enter a project key')
-      return
+      setError("Please enter a project key");
+      return;
     }
-    
-    setCreatingIssue(true)
-    setError(null)
+
+    setCreatingIssue(true);
+    setError(null);
     try {
-      const labels = jiraResult.labels && jiraResult.labels.length > 0 
-        ? jiraResult.labels.join(',') 
-        : null
-      
+      const labels =
+        jiraResult.labels && jiraResult.labels.length > 0 ? jiraResult.labels.join(",") : null;
+
       const response = await aiAPI.createJiraIssue(
         projectKey.trim(),
         jiraResult.title,
@@ -110,24 +110,24 @@ const JiraConversionDialog = ({ open, onClose, initialText = '' }) => {
         jiraResult.issue_type || jiraIssueType,
         jiraResult.priority || null,
         labels,
-        null // assignee - can be added later
-      )
-      
-      setCreatedIssue(response.data)
+        null, // assignee - can be added later
+      );
+
+      setCreatedIssue(response.data);
     } catch (err) {
-      setError('Failed to create JIRA issue: ' + (err.response?.data?.detail || err.message))
+      setError("Failed to create JIRA issue: " + (err.response?.data?.detail || err.message));
     } finally {
-      setCreatingIssue(false)
+      setCreatingIssue(false);
     }
-  }
+  };
 
   const handleClose = () => {
-    setJiraResult(null)
-    setError(null)
-    setCreatedIssue(null)
-    setProjectKey('')
-    onClose()
-  }
+    setJiraResult(null);
+    setError(null);
+    setCreatedIssue(null);
+    setProjectKey("");
+    onClose();
+  };
 
   return (
     <Dialog
@@ -139,18 +139,18 @@ const JiraConversionDialog = ({ open, onClose, initialText = '' }) => {
         sx: {
           borderRadius: 3,
           background: cardBackground,
-        }
+        },
       }}
     >
       <DialogTitle
         sx={{
-          bgcolor: 'primary.main',
-          color: 'white',
+          bgcolor: "primary.main",
+          color: "white",
           fontWeight: 600,
-          background: 'linear-gradient(135deg, #009688 0%, #00796B 100%)',
+          background: "linear-gradient(135deg, #009688 0%, #00796B 100%)",
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <CodeIcon />
           Convert to JIRA
         </Box>
@@ -194,12 +194,14 @@ const JiraConversionDialog = ({ open, onClose, initialText = '' }) => {
           fullWidth
           startIcon={loading ? <CircularProgress size={16} /> : <CodeIcon />}
         >
-          {loading ? 'Converting...' : 'Convert to Jira'}
+          {loading ? "Converting..." : "Convert to Jira"}
         </Button>
 
         {jiraResult && (
-          <Box sx={{ mt: 3, p: 2, bgcolor: 'background.default', borderRadius: 2 }}>
-            <Typography variant="h6" gutterBottom>Jira Issue</Typography>
+          <Box sx={{ mt: 3, p: 2, bgcolor: "background.default", borderRadius: 2 }}>
+            <Typography variant="h6" gutterBottom>
+              Jira Issue
+            </Typography>
             <TextField
               fullWidth
               label="Title"
@@ -223,8 +225,10 @@ const JiraConversionDialog = ({ open, onClose, initialText = '' }) => {
             )}
             {jiraResult.labels && jiraResult.labels.length > 0 && (
               <Box sx={{ mb: 2 }}>
-                <Typography variant="subtitle2" mb={1}>Labels:</Typography>
-                <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                <Typography variant="subtitle2" mb={1}>
+                  Labels:
+                </Typography>
+                <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
                   {jiraResult.labels.map((label, idx) => (
                     <Chip key={idx} label={label} size="small" />
                   ))}
@@ -233,7 +237,9 @@ const JiraConversionDialog = ({ open, onClose, initialText = '' }) => {
             )}
             {jiraResult.acceptance_criteria && jiraResult.acceptance_criteria.length > 0 && (
               <Box sx={{ mb: 2 }}>
-                <Typography variant="subtitle2" mb={1}>Acceptance Criteria:</Typography>
+                <Typography variant="subtitle2" mb={1}>
+                  Acceptance Criteria:
+                </Typography>
                 <List>
                   {jiraResult.acceptance_criteria.map((criterion, idx) => (
                     <ListItem key={idx}>
@@ -243,10 +249,26 @@ const JiraConversionDialog = ({ open, onClose, initialText = '' }) => {
                 </List>
               </Box>
             )}
-            
+
             {!createdIssue && (
-              <Box sx={{ mt: 3, p: 2, bgcolor: 'background.paper', borderRadius: 2, border: '1px solid', borderColor: 'primary.main' }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Box
+                sx={{
+                  mt: 3,
+                  p: 2,
+                  bgcolor: "background.paper",
+                  borderRadius: 2,
+                  border: "1px solid",
+                  borderColor: "primary.main",
+                }}
+              >
+                <Box
+                  sx={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    mb: 2,
+                  }}
+                >
                   <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
                     Create JIRA Issue
                   </Typography>
@@ -256,7 +278,7 @@ const JiraConversionDialog = ({ open, onClose, initialText = '' }) => {
                     disabled={loadingProjects}
                     startIcon={loadingProjects ? <CircularProgress size={14} /> : <RefreshIcon />}
                   >
-                    {loadingProjects ? 'Loading...' : 'Refresh Projects'}
+                    {loadingProjects ? "Loading..." : "Refresh Projects"}
                   </Button>
                 </Box>
                 {availableProjects.length > 0 ? (
@@ -294,23 +316,32 @@ const JiraConversionDialog = ({ open, onClose, initialText = '' }) => {
                   fullWidth
                   startIcon={creatingIssue ? <CircularProgress size={16} /> : <CheckCircleIcon />}
                 >
-                  {creatingIssue ? 'Creating Issue...' : 'Create JIRA Issue'}
+                  {creatingIssue ? "Creating Issue..." : "Create JIRA Issue"}
                 </Button>
               </Box>
             )}
-            
+
             {createdIssue && (
-              <Box sx={{ mt: 3, p: 2, bgcolor: 'success.light', borderRadius: 2, border: '2px solid', borderColor: 'success.main' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                  <CheckCircleIcon sx={{ color: 'success.main', fontSize: 28 }} />
-                  <Typography variant="h6" sx={{ color: 'success.main', fontWeight: 600 }}>
+              <Box
+                sx={{
+                  mt: 3,
+                  p: 2,
+                  bgcolor: "success.light",
+                  borderRadius: 2,
+                  border: "2px solid",
+                  borderColor: "success.main",
+                }}
+              >
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
+                  <CheckCircleIcon sx={{ color: "success.main", fontSize: 28 }} />
+                  <Typography variant="h6" sx={{ color: "success.main", fontWeight: 600 }}>
                     Issue Created Successfully!
                   </Typography>
                 </Box>
                 <Typography variant="body1" sx={{ mb: 1 }}>
                   <strong>Issue Key:</strong> {createdIssue.issue_key}
                 </Typography>
-                <Typography variant="body2" sx={{ mb: 2, color: 'text.secondary' }}>
+                <Typography variant="body2" sx={{ mb: 2, color: "text.secondary" }}>
                   {createdIssue.message}
                 </Typography>
                 {createdIssue.issue_url && (
@@ -336,8 +367,7 @@ const JiraConversionDialog = ({ open, onClose, initialText = '' }) => {
         </Button>
       </DialogActions>
     </Dialog>
-  )
-}
+  );
+};
 
-export default JiraConversionDialog
-
+export default JiraConversionDialog;

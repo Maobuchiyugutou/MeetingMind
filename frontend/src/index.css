@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap");
 
 * {
   margin: 0;
@@ -11,19 +11,31 @@ html {
 }
 
 body {
-  font-family: 'Inter', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+  font-family:
+    "Inter",
+    "Manrope",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Oxygen",
+    "Ubuntu",
+    "Cantarell",
+    "Fira Sans",
+    "Droid Sans",
+    "Helvetica Neue",
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #F3F6F5;
-  color: #0E1F1C;
-  transition: background-color 240ms ease, color 240ms ease;
+  background-color: #f3f6f5;
+  color: #0e1f1c;
+  transition:
+    background-color 240ms ease,
+    color 240ms ease;
 }
 
-body[data-theme='dark'] {
-  background-color: #070C0B;
-  color: #E9F1EF;
+body[data-theme="dark"] {
+  background-color: #070c0b;
+  color: #e9f1ef;
 }
 
 #root {
@@ -36,7 +48,7 @@ body[data-theme='dark'] {
 
 code,
 pre {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 /* Calm, thin scrollbars that match the product */
@@ -63,13 +75,13 @@ pre {
   background-clip: content-box;
 }
 
-body[data-theme='dark'] ::-webkit-scrollbar-thumb {
+body[data-theme="dark"] ::-webkit-scrollbar-thumb {
   background: rgba(156, 176, 170, 0.24);
   border: 3px solid transparent;
   background-clip: content-box;
 }
 
-body[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+body[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
   background: rgba(156, 176, 170, 0.4);
   border: 3px solid transparent;
   background-clip: content-box;
