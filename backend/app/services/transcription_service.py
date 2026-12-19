@@ -3,6 +3,7 @@ Real-time transcription service using faster-whisper
 Note: VAD (Voice Activity Detection) is disabled as it requires onnxruntime,
 which is not yet available for Python 3.14
 """
+
 import asyncio
 import os
 import re
@@ -28,55 +29,65 @@ load_dotenv()
 
 class PersistentFFmpegPipe:
     """Simplified FFmpeg conversion - optimized for speed"""
-    
+
     def __init__(self):
         # No persistent process needed - use simple per-chunk conversion
         # but optimized for minimal overhead
         pass
-    
+
     async def convert_chunk(self, webm_data: bytes) -> Optional[bytes]:
         """Convert WebM data to PCM - optimized fast conversion"""
         if not webm_data or len(webm_data) == 0:
             return None
-        
+
         # Check if FFmpeg is available
         try:
-            subprocess.run(['ffmpeg', '-version'], capture_output=True, timeout=2, check=True)
+            subprocess.run(["ffmpeg", "-version"], capture_output=True, timeout=2, check=True)
         except (FileNotFoundError, subprocess.TimeoutExpired, subprocess.CalledProcessError):
             logger.error(
                 "FFmpeg not found or not working | WebM to PCM conversion requires FFmpeg | "
                 "Install with: brew install ffmpeg (macOS) or apt-get install ffmpeg (Linux)"
             )
             return None
-        
+
         # Simplified FFmpeg command for speed
         ffmpeg_cmd = [
-            'ffmpeg',
-            '-f', 'webm',
-            '-i', 'pipe:0',
-            '-f', 's16le',
-            '-ar', '16000',
-            '-ac', '1',
-            '-loglevel', 'error',
-            '-nostdin',
-            'pipe:1'
+            "ffmpeg",
+            "-f",
+            "webm",
+            "-i",
+            "pipe:0",
+            "-f",
+            "s16le",
+            "-ar",
+            "16000",
+            "-ac",
+            "1",
+            "-loglevel",
+            "error",
+            "-nostdin",
+            "pipe:1",
         ]
-        
+
         def run_ffmpeg():
             try:
                 process = subprocess.Popen(
                     ffmpeg_cmd,
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE
+                    stderr=subprocess.PIPE,
                 )
-                stdout, stderr = process.communicate(input=webm_data, timeout=10)  # Increased timeout
-                
+                stdout, stderr = process.communicate(
+                    input=webm_data, timeout=10
+                )  # Increased timeout
+
                 if process.returncode == 0 and len(stdout) > 0:
                     return stdout
                 elif stderr:
-                    error_text = stderr.decode('utf-8', errors='ignore')
-                    logger.warning(f"FFmpeg conversion failed | Return code: {process.returncode} | Error: {error_text[:200]}")
+                    error_text = stderr.decode("utf-8", errors="ignore")
+                    logger.warning(
+                        f"FFmpeg conversion failed | Return code: {process.returncode} | Error: {error_text[:200]}"
+                    )
                 return None
             except subprocess.TimeoutExpired:
                 logger.warning("FFmpeg conversion timed out")
@@ -84,16 +95,16 @@ class PersistentFFmpegPipe:
             except Exception as e:
                 logger.warning(f"FFmpeg conversion error: {type(e).__name__}: {str(e)}")
                 return None
-        
+
         loop = asyncio.get_event_loop()
         pcm_data = await loop.run_in_executor(None, run_ffmpeg)
-        
+
         return pcm_data if pcm_data and len(pcm_data) > 0 else None
-    
+
     async def start(self):
         """No-op for compatibility"""
         pass
-    
+
     async def stop(self):
         """No-op for compatibility"""
         pass
@@ -103,31 +114,37 @@ class TranscriptionService:
     """Service for real-time audio transcription using faster-whisper
     Note: VAD is disabled as onnxruntime is not available for Python 3.14
     """
-    
+
     # Sliding buffer configuration: 1-2 seconds at 16kHz
     # 1 second = 16000 samples = 32000 bytes (16-bit)
     # 2 seconds = 32000 samples = 64000 bytes (16-bit)
     SLIDING_BUFFER_SIZE = 32000  # 1 second at 16kHz = 32000 bytes
     SLIDING_BUFFER_OVERLAP = 16000  # 0.5 second overlap = 16000 bytes
     MAX_BUFFER_SIZE = int(os.getenv("MAX_TRANSCRIPTION_BUFFER_SIZE", "10485760"))  # 10MB default
-    
+
     def __init__(self):
         self.local_model = None
         self.vad_model = None
         self.ffmpeg_pipe = PersistentFFmpegPipe()
         self._transcription_warning_logged = False
         self._lock = asyncio.Lock()
-        
-        logger.info("Initializing faster-whisper transcription service (VAD disabled - onnxruntime not available for Python 3.14)")
-        
+
+        logger.info(
+            "Initializing faster-whisper transcription service (VAD disabled - onnxruntime not available for Python 3.14)"
+        )
+
         # Load faster-whisper model (use medium.en for best accuracy, small.en for balance)
         if WhisperModel:
-            model_name = os.getenv("LOCAL_WHISPER_MODEL", "medium.en")  # Changed default to medium.en for better accuracy
+            model_name = os.getenv(
+                "LOCAL_WHISPER_MODEL", "medium.en"
+            )  # Changed default to medium.en for better accuracy
             device = os.getenv("WHISPER_DEVICE", "cpu")  # cpu, cuda, auto
             # Use float16 for better accuracy if GPU available, otherwise int8 for CPU (most compatible)
             # int8_float16 provides better accuracy but may not work on all systems - will fallback automatically
-            compute_type = os.getenv("WHISPER_COMPUTE_TYPE", "int8" if device == "cpu" else "float16")
-            
+            compute_type = os.getenv(
+                "WHISPER_COMPUTE_TYPE", "int8" if device == "cpu" else "float16"
+            )
+
             # Model fallback list (try smaller models if the requested one fails)
             model_fallbacks = [model_name]
             if model_name not in ["small.en", "distil-small.en", "base.en"]:
@@ -136,7 +153,7 @@ class TranscriptionService:
                     model_fallbacks.extend(["small.en", "distil-small.en"])
                 elif model_name == "large-v3.en" or model_name == "large-v3":
                     model_fallbacks.extend(["medium.en", "small.en", "distil-small.en"])
-            
+
             # Try loading with specified compute_type, fallback to simpler types if needed
             compute_type_attempts = [compute_type]
             if device == "cpu":
@@ -145,23 +162,27 @@ class TranscriptionService:
                     compute_type_attempts.extend(["int8", "float32"])
                 elif compute_type == "int8":
                     compute_type_attempts.extend(["float32"])
-            
+
             model_loaded = False
             last_error = None
-            
+
             # Try each model with each compute_type
             for attempt_model in model_fallbacks:
                 for attempt_compute_type in compute_type_attempts:
                     try:
-                        logger.info(f"Loading faster-whisper model | Model: {attempt_model} | Device: {device} | Compute: {attempt_compute_type}")
-                        self.local_model = WhisperModel(
-                            attempt_model,
-                            device=device,
-                            compute_type=attempt_compute_type
+                        logger.info(
+                            f"Loading faster-whisper model | Model: {attempt_model} | Device: {device} | Compute: {attempt_compute_type}"
                         )
-                        logger.info(f"✅ faster-whisper model loaded successfully | Model: {attempt_model} | Compute: {attempt_compute_type}")
+                        self.local_model = WhisperModel(
+                            attempt_model, device=device, compute_type=attempt_compute_type
+                        )
+                        logger.info(
+                            f"✅ faster-whisper model loaded successfully | Model: {attempt_model} | Compute: {attempt_compute_type}"
+                        )
                         if attempt_model != model_name:
-                            logger.warning(f"⚠️  Using fallback model '{attempt_model}' instead of requested '{model_name}'")
+                            logger.warning(
+                                f"⚠️  Using fallback model '{attempt_model}' instead of requested '{model_name}'"
+                            )
                         model_loaded = True
                         break
                     except Exception as e:
@@ -174,13 +195,13 @@ class TranscriptionService:
                         if attempt_compute_type != compute_type_attempts[-1]:
                             logger.info("Trying fallback compute_type...")
                         continue
-                
+
                 if model_loaded:
                     break
-                
+
                 if attempt_model != model_fallbacks[-1]:
                     logger.info("Trying fallback model...")
-            
+
             if not model_loaded:
                 logger.error(
                     f"❌ Failed to load faster-whisper model with all attempts | "
@@ -188,7 +209,7 @@ class TranscriptionService:
                     f"Attempted models: {model_fallbacks} | "
                     f"Attempted compute_types: {compute_type_attempts} | "
                     f"Last error: {type(last_error).__name__}: {str(last_error)[:500] if last_error else 'Unknown'}",
-                    exc_info=True
+                    exc_info=True,
                 )
                 logger.error(
                     "💡 Troubleshooting tips:\n"
@@ -206,25 +227,25 @@ class TranscriptionService:
                 "Install with: pip install faster-whisper"
             )
             self.local_model = None
-        
+
         if not self.local_model:
             logger.error("No transcription service available | faster-whisper model failed to load")
-    
+
     async def convert_webm_to_pcm(self, webm_data: bytes) -> Optional[bytes]:
         """Convert WebM audio chunk to PCM format using persistent pipe
-        
+
         Args:
             webm_data: WebM audio bytes from browser
-            
+
         Returns:
             PCM audio bytes (16-bit, 16kHz, mono) or None if conversion fails
         """
         if len(webm_data) == 0:
             return None
-        
+
         # WebM/Matroska files start with EBML header: 0x1A 0x45 0xDF 0xA3
-        WEBM_HEADER = b'\x1a\x45\xdf\xa3'
-        
+        WEBM_HEADER = b"\x1a\x45\xdf\xa3"
+
         # Check if data starts with WebM header, if not try to find it
         if not webm_data.startswith(WEBM_HEADER):
             header_pos = webm_data.find(WEBM_HEADER)
@@ -238,18 +259,20 @@ class TranscriptionService:
                     f"Size: {len(webm_data)} bytes"
                 )
                 return None
-        
+
         try:
             # Use persistent FFmpeg pipe
             pcm_data = await self.ffmpeg_pipe.convert_chunk(webm_data)
-            
+
             if not pcm_data or len(pcm_data) == 0:
-                logger.debug(f"FFmpeg conversion produced no output | Input size: {len(webm_data)} bytes")
+                logger.debug(
+                    f"FFmpeg conversion produced no output | Input size: {len(webm_data)} bytes"
+                )
                 return None
-            
+
             logger.debug(
                 f"WebM to PCM conversion successful | Input: {len(webm_data)} bytes | "
-                f"Output: {len(pcm_data)} bytes | Ratio: {len(pcm_data)/len(webm_data):.2f}x"
+                f"Output: {len(pcm_data)} bytes | Ratio: {len(pcm_data) / len(webm_data):.2f}x"
             )
             return pcm_data
         except FileNotFoundError:
@@ -264,11 +287,12 @@ class TranscriptionService:
                 f"Error: {type(e).__name__}: {str(e)}"
             )
             return None
-    
-    
-    async def transcribe_audio_chunk(self, audio_data: bytes, language: Optional[str] = None, audio_format: Optional[str] = None) -> str:
+
+    async def transcribe_audio_chunk(
+        self, audio_data: bytes, language: Optional[str] = None, audio_format: Optional[str] = None
+    ) -> str:
         """Transcribe a single audio chunk
-        
+
         Args:
             audio_data: Audio bytes (can be WebM/Opus from browser or raw PCM from system)
             language: Language code (optional, defaults to 'en' for English only)
@@ -277,10 +301,10 @@ class TranscriptionService:
         if not audio_data or len(audio_data) == 0:
             logger.debug("Empty audio data provided, skipping transcription")
             return ""
-        
+
         # Force English language only
         language = language or "en"
-        
+
         # Use faster-whisper if available
         if self.local_model:
             logger.debug(
@@ -288,7 +312,7 @@ class TranscriptionService:
                 f"Format: {audio_format or 'unknown'} | Language: {language}"
             )
             return await self._transcribe_faster_whisper(audio_data, language, audio_format)
-        
+
         # No service available
         async with self._lock:
             if not self._transcription_warning_logged:
@@ -298,11 +322,12 @@ class TranscriptionService:
                 )
                 self._transcription_warning_logged = True
         return ""
-    
-    
-    async def _transcribe_faster_whisper(self, audio_data: bytes, language: Optional[str] = None, audio_format: Optional[str] = None) -> str:
+
+    async def _transcribe_faster_whisper(
+        self, audio_data: bytes, language: Optional[str] = None, audio_format: Optional[str] = None
+    ) -> str:
         """Transcribe using faster-whisper model
-        
+
         Args:
             audio_data: Audio bytes (can be WebM/Opus from browser or PCM from system)
             language: Language code (optional)
@@ -310,50 +335,52 @@ class TranscriptionService:
         """
         if not self.local_model:
             return ""
-        
+
         try:
             # Detect if audio is WebM/Opus (from browser) or PCM (from system)
-            is_webm = audio_format == 'webm' or (len(audio_data) >= 4 and audio_data[:4] == b'\x1a\x45\xdf\xa3')
-            
+            is_webm = audio_format == "webm" or (
+                len(audio_data) >= 4 and audio_data[:4] == b"\x1a\x45\xdf\xa3"
+            )
+
             if is_webm:
                 logger.debug(f"Converting WebM audio to PCM | Input size: {len(audio_data)} bytes")
                 audio_data = await self.convert_webm_to_pcm(audio_data)
                 if not audio_data or len(audio_data) == 0:
                     logger.warning("WebM to PCM conversion failed or produced empty output")
                     return ""
-            
+
             # Convert bytes to numpy array (PCM int16 format)
             if not audio_data or len(audio_data) == 0:
                 return ""
-            
+
             # Validate audio data length (must be even for int16)
             if len(audio_data) % 2 != 0:
                 logger.warning(
                     f"Audio data length is not even, truncating | Original length: {len(audio_data)} bytes"
                 )
                 audio_data = audio_data[:-1]
-            
+
             if len(audio_data) == 0:
                 return ""
-            
+
             try:
                 # Convert to float32 and normalize to [-1.0, 1.0] range
                 audio_np = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32) / 32768.0
-                
+
                 if len(audio_np) == 0:
                     logger.debug("Empty audio array after conversion")
                     return ""
-                
+
                 # Audio preprocessing for better accuracy:
                 # 1. Remove DC offset (center around zero) - improves recognition
                 audio_np = audio_np - np.mean(audio_np)
-                
+
                 # 2. Normalize audio levels (prevent clipping and improve recognition)
                 max_val = np.abs(audio_np).max()
                 if max_val > 0.01:  # Only normalize if there's meaningful signal
                     # Normalize to 0.95 to prevent clipping while maintaining volume
                     audio_np = audio_np / max_val * 0.95
-                
+
                 # 3. Apply simple high-pass filter to remove low-frequency noise (helps with accuracy)
                 # Simple first-order high-pass filter at ~80Hz to remove rumble and background noise
                 if len(audio_np) > 1:
@@ -361,7 +388,7 @@ class TranscriptionService:
                     filtered = np.zeros_like(audio_np)
                     filtered[0] = audio_np[0]
                     for i in range(1, len(audio_np)):
-                        filtered[i] = alpha * (filtered[i-1] + audio_np[i] - audio_np[i-1])
+                        filtered[i] = alpha * (filtered[i - 1] + audio_np[i] - audio_np[i - 1])
                     audio_np = filtered
             except (ValueError, TypeError) as e:
                 logger.warning(
@@ -369,23 +396,23 @@ class TranscriptionService:
                     f"Audio data length: {len(audio_data)} bytes"
                 )
                 return ""
-            
+
             # Calculate audio duration
             audio_duration = len(audio_np) / 16000.0  # 16kHz sample rate
             logger.debug(
                 f"Audio duration | Duration: {audio_duration:.2f}s | Samples: {len(audio_np)}"
             )
-            
+
             # Run transcription in executor
             loop = asyncio.get_event_loop()
-            
+
             def transcribe_audio():
                 try:
                     logger.info(
                         f"Starting faster-whisper transcription | Language: {language or 'auto'} | "
                         f"Duration: {audio_duration:.2f}s | Samples: {len(audio_np)}"
                     )
-                    
+
                     # faster-whisper transcribe options - optimized for maximum accuracy
                     # Higher beam_size (10) for better accuracy at the cost of speed
                     # Enabled condition_on_previous_text for better context understanding
@@ -412,12 +439,12 @@ class TranscriptionService:
                             "project status, deadlines, and action items.",
                         ),
                     )
-                    
+
                     logger.info(
                         f"faster-whisper transcription completed | Detected language: {info.language} | "
                         f"Probability: {info.language_probability:.2f}"
                     )
-                    
+
                     # Collect transcript text from segments
                     transcript_parts = []
                     segment_count = 0
@@ -435,7 +462,7 @@ class TranscriptionService:
                                 f"Start: {segment.start:.2f}s | End: {segment.end:.2f}s | "
                                 f"Raw text: {repr(segment.text[:30]) if segment.text else 'None'}"
                             )
-                    
+
                     if segment_count == 0:
                         logger.debug(
                             f"No segments returned from faster-whisper | "
@@ -446,81 +473,85 @@ class TranscriptionService:
                             f"Found {segment_count} segments but all were empty/whitespace | "
                             f"Duration: {audio_duration:.2f}s"
                         )
-                    
+
                     transcript = " ".join(transcript_parts)
                     return transcript
                 except Exception as e:
                     logger.error(
                         f"Error in transcribe_audio function | Error: {type(e).__name__}: {str(e)}",
-                        exc_info=True
+                        exc_info=True,
                     )
                     raise
-            
+
             logger.debug("Running faster-whisper transcription in executor")
             transcript = await loop.run_in_executor(None, transcribe_audio)
-            logger.debug(f"Transcription executor completed | Result available: {transcript is not None}")
-            
+            logger.debug(
+                f"Transcription executor completed | Result available: {transcript is not None}"
+            )
+
             if not transcript or not transcript.strip():
                 logger.warning("Transcription returned empty result")
                 return ""
-            
+
             transcript = transcript.strip()
-            
+
             logger.info(
                 f"Transcription successful | Text length: {len(transcript)} chars | "
                 f"Preview: {transcript[:100]}"
             )
-            
+
             return transcript
         except Exception as e:
             logger.error(
                 f"faster-whisper transcription error | Error: {type(e).__name__}: {str(e)}",
-                exc_info=True
+                exc_info=True,
             )
             return ""
-    
+
     async def transcribe_stream(
         self,
         audio_stream: AsyncGenerator[bytes, None],
-        callback: Optional[Callable[[str, float], None]] = None
+        callback: Optional[Callable[[str, float], None]] = None,
     ) -> AsyncGenerator[str, None]:
         """Transcribe audio stream in real-time using sliding buffer (1-2 seconds with overlap)"""
         buffer = b""
-        
+
         async for chunk in audio_stream:
             buffer += chunk
-            
+
             # Enforce buffer size limit to prevent memory issues
             if len(buffer) > self.MAX_BUFFER_SIZE:
                 logger.warning(
                     f"Buffer exceeded max size, truncating | Current: {len(buffer)} bytes | "
                     f"Max: {self.MAX_BUFFER_SIZE} bytes"
                 )
-                buffer = buffer[-self.MAX_BUFFER_SIZE:]
-            
+                buffer = buffer[-self.MAX_BUFFER_SIZE :]
+
             # Process when buffer reaches 1 second (with sliding window)
             while len(buffer) >= self.SLIDING_BUFFER_SIZE:
                 # Take 1-2 seconds for processing
                 chunk_size = min(len(buffer), self.SLIDING_BUFFER_SIZE * 2)  # Up to 2 seconds
                 chunk_to_process = buffer[:chunk_size]
-                
+
                 # Slide buffer forward with overlap (keep last 0.5 seconds)
-                buffer = buffer[chunk_size - self.SLIDING_BUFFER_OVERLAP:]
-                
-                transcript = await self.transcribe_audio_chunk(chunk_to_process, language='en')
+                buffer = buffer[chunk_size - self.SLIDING_BUFFER_OVERLAP :]
+
+                transcript = await self.transcribe_audio_chunk(chunk_to_process, language="en")
                 if transcript:
                     if callback:
                         callback(transcript, asyncio.get_event_loop().time())
                     yield transcript
-        
+
         # Process remaining buffer
-        if buffer and len(buffer) >= self.SLIDING_BUFFER_SIZE // 2:  # Process if at least 0.5 seconds
-            transcript = await self.transcribe_audio_chunk(buffer, language='en')
+        if (
+            buffer and len(buffer) >= self.SLIDING_BUFFER_SIZE // 2
+        ):  # Process if at least 0.5 seconds
+            transcript = await self.transcribe_audio_chunk(buffer, language="en")
             if transcript:
                 if callback:
                     callback(transcript, asyncio.get_event_loop().time())
                 yield transcript
-    
+
     async def cleanup(self):
         """Cleanup resources"""
         await self.ffmpeg_pipe.stop()
@@ -528,7 +559,7 @@ class TranscriptionService:
 
 class AudioCaptureService:
     """Service for capturing system audio"""
-    
+
     def __init__(self, sample_rate: int = 16000, channels: int = 1, chunk_size: int = 1024):
         self.sample_rate = sample_rate
         self.channels = channels
@@ -543,37 +574,39 @@ class AudioCaptureService:
         # Manual device selection via environment variable (device index or name)
         self.manual_device = os.getenv("AUDIO_DEVICE", None)
         # Preferred capture method: 'pyaudio' or 'ffmpeg'
-        self.capture_method = os.getenv("AUDIO_CAPTURE_METHOD", "ffmpeg").lower()  # Default to ffmpeg for better macOS support
-    
+        self.capture_method = os.getenv(
+            "AUDIO_CAPTURE_METHOD", "ffmpeg"
+        ).lower()  # Default to ffmpeg for better macOS support
+
     def _find_system_audio_device(self, p):
         """Find a system audio capture device (e.g., BlackHole)
-        
+
         Returns:
             Device index if found, None otherwise
         """
         device_index = None
         device_name = None
-        
+
         # List of common system audio device names (case-insensitive)
         # Includes virtual audio drivers and routing software
         system_audio_keywords = [
-            'blackhole',
-            'loopback',  # Rogue Amoeba Loopback
-            'soundflower',
-            'soundflowerbed',
-            'virtual audio',
-            'multi-output device',
-            'aggregate device',
-            'audio hijack',  # Rogue Amoeba Audio Hijack virtual devices
-            'background music',  # Background Music app
-            'soundflower (2ch)',
-            'soundflower (16ch)',
-            'vb-audio',  # VB-Audio Virtual Cable
-            'virtual cable',
-            'wasapi loopback',  # Windows WASAPI loopback
-            'pulse loopback',  # Linux PulseAudio loopback
+            "blackhole",
+            "loopback",  # Rogue Amoeba Loopback
+            "soundflower",
+            "soundflowerbed",
+            "virtual audio",
+            "multi-output device",
+            "aggregate device",
+            "audio hijack",  # Rogue Amoeba Audio Hijack virtual devices
+            "background music",  # Background Music app
+            "soundflower (2ch)",
+            "soundflower (16ch)",
+            "vb-audio",  # VB-Audio Virtual Cable
+            "virtual cable",
+            "wasapi loopback",  # Windows WASAPI loopback
+            "pulse loopback",  # Linux PulseAudio loopback
         ]
-        
+
         # Check for manual device selection first
         if self.manual_device:
             try:
@@ -582,7 +615,7 @@ class AudioCaptureService:
                     device_index = int(self.manual_device)
                     if device_index < p.get_device_count():
                         info = p.get_device_info_by_index(device_index)
-                        if info['maxInputChannels'] > 0:
+                        if info["maxInputChannels"] > 0:
                             logger.info(
                                 f"Using manually specified device | Index: {device_index} | "
                                 f"Name: {info['name']}"
@@ -598,8 +631,8 @@ class AudioCaptureService:
                     for i in range(p.get_device_count()):
                         try:
                             info = p.get_device_info_by_index(i)
-                            if info['maxInputChannels'] > 0:
-                                if device_name_lower in info['name'].lower():
+                            if info["maxInputChannels"] > 0:
+                                if device_name_lower in info["name"].lower():
                                     logger.info(
                                         f"Using manually specified device | Index: {i} | "
                                         f"Name: {info['name']}"
@@ -607,25 +640,21 @@ class AudioCaptureService:
                                     return i
                         except Exception:
                             continue
-                    logger.warning(
-                        f"Manually specified device '{self.manual_device}' not found"
-                    )
+                    logger.warning(f"Manually specified device '{self.manual_device}' not found")
             except Exception as e:
-                logger.warning(
-                    f"Error using manually specified device '{self.manual_device}': {e}"
-                )
-        
+                logger.warning(f"Error using manually specified device '{self.manual_device}': {e}")
+
         logger.info("Scanning for system audio capture devices...")
         available_devices = []
-        
+
         for i in range(p.get_device_count()):
             try:
                 info = p.get_device_info_by_index(i)
                 # Check if device has input channels
-                if info['maxInputChannels'] > 0:
-                    device_name = info['name']
+                if info["maxInputChannels"] > 0:
+                    device_name = info["name"]
                     available_devices.append((i, device_name))
-                    
+
                     # Check if device name matches system audio keywords
                     name_lower = device_name.lower()
                     for keyword in system_audio_keywords:
@@ -637,17 +666,17 @@ class AudioCaptureService:
                             )
                             device_index = i
                             break
-                    
+
                     if device_index is not None:
                         break
             except Exception as e:
                 logger.debug(f"Error getting device info for index {i}: {e}")
                 continue
-        
+
         if device_index is None:
             logger.warning(
-                "No system audio device found. Available input devices:\n" +
-                "\n".join([f"  {idx}: {name}" for idx, name in available_devices])
+                "No system audio device found. Available input devices:\n"
+                + "\n".join([f"  {idx}: {name}" for idx, name in available_devices])
             )
             logger.warning(
                 "To capture system audio on macOS, you can use one of these methods:\n"
@@ -664,56 +693,58 @@ class AudioCaptureService:
             )
         else:
             logger.info(f"Using system audio device: {device_name} (index {device_index})")
-        
+
         return device_index
-    
+
     async def _start_capture_ffmpeg(self) -> AsyncGenerator[bytes, None]:
         """Start capturing system audio using FFmpeg (works on macOS without BlackHole)"""
         import platform
-        
+
         # Detect OS and use appropriate FFmpeg input
         system = platform.system().lower()
         ffmpeg_input = None
         input_format = None
         ffmpeg_process = None
-        
+
         try:
             if system == "darwin":  # macOS
                 # Initialize variables before try block to avoid scope issues
                 blackhole_found = False
                 device_name = None
                 device_index = None
-                
+
                 # Try to find BlackHole or other virtual audio device first
                 # List available avfoundation devices
                 try:
-                    list_cmd = ['ffmpeg', '-f', 'avfoundation', '-list_devices', 'true', '-i', '']
+                    list_cmd = ["ffmpeg", "-f", "avfoundation", "-list_devices", "true", "-i", ""]
                     list_process = subprocess.run(
-                        list_cmd,
-                        stderr=subprocess.PIPE,
-                        stdout=subprocess.PIPE,
-                        timeout=5
+                        list_cmd, stderr=subprocess.PIPE, stdout=subprocess.PIPE, timeout=5
                     )
-                    stderr_output = list_process.stderr.decode('utf-8', errors='ignore')
-                    
+                    stderr_output = list_process.stderr.decode("utf-8", errors="ignore")
+
                     # Look for BlackHole or other virtual audio devices in the output
-                    for line in stderr_output.split('\n'):
+                    for line in stderr_output.split("\n"):
                         line_lower = line.lower()
-                        if any(keyword in line_lower for keyword in ['blackhole', 'loopback', 'soundflower', 'virtual']):
+                        if any(
+                            keyword in line_lower
+                            for keyword in ["blackhole", "loopback", "soundflower", "virtual"]
+                        ):
                             # Extract device index (usually appears as [index] device_name)
-                            match = re.search(r'\[(\d+)\]\s+(.+)', line)
+                            match = re.search(r"\[(\d+)\]\s+(.+)", line)
                             if match:
                                 device_index = match.group(1)
                                 device_name = match.group(2).strip()
-                                if 'blackhole' in line_lower or 'loopback' in line_lower:
+                                if "blackhole" in line_lower or "loopback" in line_lower:
                                     ffmpeg_input = f":{device_index}"
                                     blackhole_found = True
-                                    logger.info(f"Found virtual audio device: {device_name} (index {device_index})")
+                                    logger.info(
+                                        f"Found virtual audio device: {device_name} (index {device_index})"
+                                    )
                                     break
                 except Exception as e:
                     logger.debug(f"Could not list avfoundation devices: {e}")
                     blackhole_found = False  # Ensure it's set even if exception occurs
-                
+
                 # If no virtual device found, try to use system audio capture
                 if not blackhole_found:
                     # On macOS, capturing system audio directly is tricky
@@ -727,9 +758,11 @@ class AudioCaptureService:
                         "For true system audio capture, please install BlackHole: brew install blackhole-2ch\n"
                         "Then create a Multi-Output Device in Audio MIDI Setup."
                     )
-                
+
                 input_format = "avfoundation"
-                logger.info(f"Using FFmpeg with avfoundation to capture macOS system audio | Input: {ffmpeg_input}")
+                logger.info(
+                    f"Using FFmpeg with avfoundation to capture macOS system audio | Input: {ffmpeg_input}"
+                )
             elif system == "linux":
                 # Use pulseaudio loopback (if available)
                 ffmpeg_input = "pulse"
@@ -742,50 +775,53 @@ class AudioCaptureService:
                 logger.info("Using FFmpeg with WASAPI to capture Windows system audio")
             else:
                 raise RuntimeError(f"FFmpeg system audio capture not supported on {system}")
-            
+
             # Build FFmpeg command
             ffmpeg_cmd = [
-                'ffmpeg',
-                '-f', input_format,
-                '-i', ffmpeg_input,
-                '-f', 's16le',  # 16-bit signed little-endian PCM
-                '-ar', str(self.sample_rate),  # Sample rate
-                '-ac', str(self.channels),  # Channels
-                '-loglevel', 'error',  # Suppress verbose output
-                '-nostdin',  # Non-interactive
-                'pipe:1'  # Output to stdout
+                "ffmpeg",
+                "-f",
+                input_format,
+                "-i",
+                ffmpeg_input,
+                "-f",
+                "s16le",  # 16-bit signed little-endian PCM
+                "-ar",
+                str(self.sample_rate),  # Sample rate
+                "-ac",
+                str(self.channels),  # Channels
+                "-loglevel",
+                "error",  # Suppress verbose output
+                "-nostdin",  # Non-interactive
+                "pipe:1",  # Output to stdout
             ]
-            
+
             logger.info(f"Starting FFmpeg system audio capture | Command: {' '.join(ffmpeg_cmd)}")
-            
+
             # Start FFmpeg process
             ffmpeg_process = subprocess.Popen(
-                ffmpeg_cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                bufsize=self.chunk_size
+                ffmpeg_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=self.chunk_size
             )
             self._ffmpeg_process = ffmpeg_process  # Store for cleanup
-            
+
             self.is_recording = True
             total_bytes_captured = 0
             chunk_count = 0
-            
+
             logger.info(
                 f"Started FFmpeg system audio capture | Sample rate: {self.sample_rate}Hz | "
                 f"Channels: {self.channels} | Chunk size: {self.chunk_size} bytes"
             )
-            
+
             try:
                 loop = asyncio.get_event_loop()
-                
+
                 while self.is_recording:
                     # Read audio data from FFmpeg stdout (non-blocking)
                     def read_chunk():
                         return ffmpeg_process.stdout.read(self.chunk_size)
-                    
+
                     data = await loop.run_in_executor(None, read_chunk)
-                    
+
                     if not data:
                         # Check if process has terminated
                         if ffmpeg_process.poll() is not None:
@@ -795,7 +831,7 @@ class AudioCaptureService:
                             except:
                                 pass
                             if stderr_output:
-                                error_text = stderr_output.decode('utf-8', errors='ignore')
+                                error_text = stderr_output.decode("utf-8", errors="ignore")
                                 logger.error(f"FFmpeg process terminated | stderr: {error_text}")
                             else:
                                 logger.warning("FFmpeg process terminated unexpectedly")
@@ -803,10 +839,10 @@ class AudioCaptureService:
                         # No data available, wait a bit
                         await asyncio.sleep(0.01)
                         continue
-                    
+
                     chunk_count += 1
                     total_bytes_captured += len(data)
-                    
+
                     # Log first chunk and then every 100 chunks at INFO level, others at DEBUG
                     if chunk_count == 1:
                         logger.info(
@@ -823,7 +859,7 @@ class AudioCaptureService:
                             f"FFmpeg system audio chunk | Chunk #{chunk_count} | "
                             f"Size: {len(data)} bytes | Total: {total_bytes_captured} bytes"
                         )
-                    
+
                     yield data
             finally:
                 logger.info(
@@ -853,8 +889,7 @@ class AudioCaptureService:
             raise RuntimeError(error_msg)
         except Exception as e:
             logger.error(
-                f"FFmpeg audio capture error | Error: {type(e).__name__}: {str(e)}",
-                exc_info=True
+                f"FFmpeg audio capture error | Error: {type(e).__name__}: {str(e)}", exc_info=True
             )
             if ffmpeg_process:
                 try:
@@ -866,7 +901,7 @@ class AudioCaptureService:
                     except:
                         pass
             raise
-    
+
     async def start_capture(self) -> AsyncGenerator[bytes, None]:
         """Start capturing system audio with proper resource cleanup"""
         # Use FFmpeg if specified, otherwise use PyAudio
@@ -874,7 +909,7 @@ class AudioCaptureService:
             async for chunk in self._start_capture_ffmpeg():
                 yield chunk
             return
-        
+
         # PyAudio-based capture (original implementation)
         try:
             import pyaudio
@@ -886,24 +921,24 @@ class AudioCaptureService:
             )
             logger.error(error_msg)
             raise RuntimeError(error_msg)
-        
+
         p = pyaudio.PyAudio()
         self._pyaudio = p
         stream = None
-        
+
         try:
             # Find system audio device (e.g., BlackHole)
             device_index = self._find_system_audio_device(p)
             device_name = "system audio device"
             use_default = False
-            
+
             if device_index is None:
                 if self.allow_fallback:
                     # Fall back to default input device
                     try:
                         default_device = p.get_default_input_device_info()
-                        device_index = default_device['index']
-                        device_name = default_device['name']
+                        device_index = default_device["index"]
+                        device_name = default_device["name"]
                         use_default = True
                         logger.warning(
                             f"No system audio device (BlackHole) found. Falling back to default input device: {device_name}\n"
@@ -932,7 +967,7 @@ class AudioCaptureService:
                     )
                     logger.error(error_msg)
                     raise RuntimeError(error_msg)
-            
+
             # Open stream with the selected device
             try:
                 stream = p.open(
@@ -941,7 +976,7 @@ class AudioCaptureService:
                     rate=self.sample_rate,
                     input=True,
                     input_device_index=device_index,
-                    frames_per_buffer=self.chunk_size
+                    frames_per_buffer=self.chunk_size,
                 )
                 self._stream = stream
                 device_type = "default input" if use_default else "system audio"
@@ -957,22 +992,22 @@ class AudioCaptureService:
                 )
                 logger.error(error_msg)
                 raise RuntimeError(error_msg) from e
-            
+
             self.is_recording = True
             total_bytes_captured = 0
             chunk_count = 0
-            
+
             logger.info(
                 f"Started system audio capture | Sample rate: {self.sample_rate}Hz | "
                 f"Channels: {self.channels} | Chunk size: {self.chunk_size} bytes"
             )
-            
+
             try:
                 while self.is_recording:
                     data = stream.read(self.chunk_size, exception_on_overflow=False)
                     chunk_count += 1
                     total_bytes_captured += len(data)
-                    
+
                     # Log first chunk and then every 100 chunks at INFO level, others at DEBUG
                     if chunk_count == 1:
                         logger.info(
@@ -989,7 +1024,7 @@ class AudioCaptureService:
                             f"System audio chunk | Chunk #{chunk_count} | "
                             f"Size: {len(data)} bytes | Total: {total_bytes_captured} bytes"
                         )
-                    
+
                     yield data
             finally:
                 logger.info(
@@ -1013,8 +1048,7 @@ class AudioCaptureService:
                         )
         except Exception as e:
             logger.error(
-                f"Audio capture error | Error: {type(e).__name__}: {str(e)}",
-                exc_info=True
+                f"Audio capture error | Error: {type(e).__name__}: {str(e)}", exc_info=True
             )
             # Ensure cleanup even on error
             if stream:
@@ -1032,7 +1066,7 @@ class AudioCaptureService:
         finally:
             self._pyaudio = None
             self._stream = None
-    
+
     def stop_capture(self):
         """Stop capturing audio"""
         self.is_recording = False

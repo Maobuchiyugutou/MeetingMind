@@ -1,6 +1,7 @@
 """
 Pydantic schemas for request/response models
 """
+
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -9,6 +10,7 @@ from pydantic import BaseModel, Field
 
 class TranscriptSegment(BaseModel):
     """Transcript segment with speaker"""
+
     speaker: str
     text: str
     timestamp: float
@@ -17,16 +19,19 @@ class TranscriptSegment(BaseModel):
 
 class MeetingSessionCreate(BaseModel):
     """Create meeting session request"""
+
     title: Optional[str] = "Untitled Meeting"
 
 
 class TranscriptUpdateRequest(BaseModel):
     """Update transcript request"""
+
     transcript: str
 
 
 class MeetingSessionResponse(BaseModel):
     """Meeting session response"""
+
     id: str
     title: str
     started_at: datetime
@@ -37,6 +42,7 @@ class MeetingSessionResponse(BaseModel):
 
 class MeetingDetailsResponse(BaseModel):
     """Comprehensive meeting details response with all data"""
+
     id: str
     title: str
     started_at: datetime
@@ -52,6 +58,7 @@ class MeetingDetailsResponse(BaseModel):
 
 class TranscriptResponse(BaseModel):
     """Transcript response"""
+
     session_id: str
     segments: List[TranscriptSegment]
     full_text: str
@@ -60,6 +67,7 @@ class TranscriptResponse(BaseModel):
 
 class DecisionItem(BaseModel):
     """Decision item"""
+
     decision: str
     context: Optional[str] = None
     timestamp: Optional[float] = None
@@ -67,6 +75,7 @@ class DecisionItem(BaseModel):
 
 class ActionItem(BaseModel):
     """Action item with owner and deadline"""
+
     task: str
     owner: str
     deadline: Optional[str] = None
@@ -76,6 +85,7 @@ class ActionItem(BaseModel):
 
 class MOMResponse(BaseModel):
     """Minutes of Meeting response"""
+
     session_id: str
     summary: str
     decisions: List[DecisionItem]
@@ -87,6 +97,7 @@ class MOMResponse(BaseModel):
 
 class FAQItem(BaseModel):
     """FAQ item"""
+
     question: str
     answer: str
     context: Optional[str] = None
@@ -94,6 +105,7 @@ class FAQItem(BaseModel):
 
 class EmailDraft(BaseModel):
     """Email draft"""
+
     to: List[str]
     subject: str
     body: str
@@ -103,6 +115,7 @@ class EmailDraft(BaseModel):
 
 class AIProcessingRequest(BaseModel):
     """AI processing request"""
+
     session_id: str
     include_faqs: bool = True
     include_email_draft: bool = True
@@ -110,6 +123,7 @@ class AIProcessingRequest(BaseModel):
 
 class AIProcessingResponse(BaseModel):
     """AI processing response"""
+
     mom: MOMResponse
     faqs: Optional[List[FAQItem]] = None
     email_draft: Optional[EmailDraft] = None
@@ -118,6 +132,7 @@ class AIProcessingResponse(BaseModel):
 
 class EmailSummary(BaseModel):
     """Email summary"""
+
     total_emails: int
     unread: int
     urgent: int
@@ -128,6 +143,7 @@ class EmailSummary(BaseModel):
 
 class TeamsSummary(BaseModel):
     """Teams summary"""
+
     total_messages: int
     unread: int
     urgent: int
@@ -139,6 +155,7 @@ class TeamsSummary(BaseModel):
 
 class AutoReplySuggestion(BaseModel):
     """Auto-reply suggestion"""
+
     email_id: str
     suggested_reply: str
     confidence: float
@@ -147,6 +164,7 @@ class AutoReplySuggestion(BaseModel):
 
 class RiskAlert(BaseModel):
     """Risk alert"""
+
     type: str
     message: str
     severity: str
@@ -156,6 +174,7 @@ class RiskAlert(BaseModel):
 
 class TodoItemCreate(BaseModel):
     """Create todo item request"""
+
     title: str
     description: Optional[str] = None
     priority: str = Field(default="medium", pattern="^(low|medium|high|critical)$")
@@ -166,6 +185,7 @@ class TodoItemCreate(BaseModel):
 
 class TodoItemUpdate(BaseModel):
     """Update todo item request"""
+
     title: Optional[str] = None
     description: Optional[str] = None
     priority: Optional[str] = Field(None, pattern="^(low|medium|high|critical)$")
@@ -174,6 +194,7 @@ class TodoItemUpdate(BaseModel):
 
 class TodoItemResponse(BaseModel):
     """Todo item response"""
+
     id: int
     title: str
     description: Optional[str] = None
@@ -190,6 +211,7 @@ class TodoItemResponse(BaseModel):
 
 class SearchResultItem(BaseModel):
     """Individual search result item"""
+
     type: str  # "meeting", "todo", "email", "teams"
     id: str
     title: str
@@ -199,6 +221,7 @@ class SearchResultItem(BaseModel):
 
 class SearchResponse(BaseModel):
     """Search response"""
+
     query: str
     total_results: int
     results: List[SearchResultItem]
@@ -206,11 +229,13 @@ class SearchResponse(BaseModel):
 
 class TokenInput(BaseModel):
     """Manual token input for Graph Explorer"""
+
     access_token: str
 
 
 class MeetingInsights(BaseModel):
     """Meeting insights analysis"""
+
     sentiment: str
     sentiment_score: Optional[float] = None
     topics: List[str] = []
@@ -223,6 +248,7 @@ class MeetingInsights(BaseModel):
 
 class EmailCategorization(BaseModel):
     """Email categorization result"""
+
     category: str
     priority: str
     action_required: bool
@@ -234,12 +260,14 @@ class EmailCategorization(BaseModel):
 
 class ChatMessage(BaseModel):
     """Chat message for AI assistant"""
+
     query: str
     context: Optional[Dict[str, Any]] = None
 
 
 class ChatResponse(BaseModel):
     """AI chat assistant response"""
+
     answer: str
     confidence: float
     sources: List[str] = []
@@ -249,6 +277,7 @@ class ChatResponse(BaseModel):
 
 class TrendAnalysis(BaseModel):
     """Trend analysis across meetings"""
+
     trends: List[Dict[str, Any]] = []
     insights: List[str] = []
     recommendations: List[str] = []
@@ -259,12 +288,14 @@ class TrendAnalysis(BaseModel):
 
 class SemanticSearchRequest(BaseModel):
     """Semantic search request"""
+
     query: str
     limit: Optional[int] = 10
 
 
 class EmailSentimentAnalysis(BaseModel):
     """Email sentiment analysis result"""
+
     sentiment: str
     sentiment_score: Optional[float] = None
     urgency_detected: bool = False
@@ -276,6 +307,7 @@ class EmailSentimentAnalysis(BaseModel):
 
 class EmailPriorityScore(BaseModel):
     """Email priority scoring result"""
+
     priority_score: int
     priority_level: str
     factors: List[str] = []
@@ -284,6 +316,7 @@ class EmailPriorityScore(BaseModel):
 
 class TeamsConversationSummary(BaseModel):
     """Teams conversation thread summary"""
+
     summary: str
     key_points: List[str] = []
     action_items: List[Dict[str, Any]] = []
@@ -295,6 +328,7 @@ class TeamsConversationSummary(BaseModel):
 
 class ChannelActivityAnalysis(BaseModel):
     """Teams channel activity analysis"""
+
     active_discussions: List[Dict[str, Any]] = []
     blockers: List[Dict[str, Any]] = []
     activity_level: str
@@ -304,6 +338,7 @@ class ChannelActivityAnalysis(BaseModel):
 
 class MentionAnalysis(BaseModel):
     """Teams @mention analysis"""
+
     mentions: List[Dict[str, Any]] = []
     unanswered_mentions: List[Dict[str, Any]] = []
     requires_response: List[Dict[str, Any]] = []
@@ -311,12 +346,14 @@ class MentionAnalysis(BaseModel):
 
 class CrossPlatformCorrelation(BaseModel):
     """Cross-platform correlation between emails and Teams"""
+
     correlations: List[Dict[str, Any]] = []
     related_items: List[Dict[str, Any]] = []
 
 
 class DailyDigest(BaseModel):
     """Daily digest combining all communications"""
+
     summary: str
     highlights: List[str] = []
     action_items: List[Dict[str, Any]] = []
@@ -327,6 +364,7 @@ class DailyDigest(BaseModel):
 
 class DeadlineRiskPrediction(BaseModel):
     """Deadline risk prediction"""
+
     at_risk: List[Dict[str, Any]] = []
     warnings: List[Dict[str, Any]] = []
     recommendations: List[str] = []
@@ -334,6 +372,7 @@ class DeadlineRiskPrediction(BaseModel):
 
 class TeamsResponseSuggestion(BaseModel):
     """Teams response suggestion"""
+
     suggested_response: str
     tone: str
     confidence: float
@@ -342,6 +381,7 @@ class TeamsResponseSuggestion(BaseModel):
 
 class JiraIssue(BaseModel):
     """Jira issue format"""
+
     title: str
     description: str
     issue_type: str
@@ -353,6 +393,7 @@ class JiraIssue(BaseModel):
 
 class ConfluencePage(BaseModel):
     """Confluence page format"""
+
     title: str
     content: str
     page_type: str
@@ -362,6 +403,7 @@ class ConfluencePage(BaseModel):
 
 class ToneOptimization(BaseModel):
     """Tone-optimized communication"""
+
     optimized_text: str
     tone: str
     changes: List[Dict[str, Any]] = []
@@ -371,6 +413,7 @@ class ToneOptimization(BaseModel):
 
 class SmartNotification(BaseModel):
     """Smart notification item"""
+
     type: str
     item_id: str = ""
     priority: str = "high"
@@ -382,6 +425,7 @@ class SmartNotification(BaseModel):
 
 class SmartNotifications(BaseModel):
     """Smart notifications response"""
+
     notifications: List[SmartNotification] = []
     total: int = 0
     summary: str = "No notifications"
@@ -389,6 +433,7 @@ class SmartNotifications(BaseModel):
 
 class SendEmailRequest(BaseModel):
     """Send email request"""
+
     to: List[str]
     subject: str
     body: str
@@ -400,6 +445,7 @@ class SendEmailRequest(BaseModel):
 
 class SendEmailResponse(BaseModel):
     """Send email response"""
+
     status: str
     message: str
     recipients: List[str]
@@ -407,6 +453,7 @@ class SendEmailResponse(BaseModel):
 
 class SendTeamsMessageRequest(BaseModel):
     """Send Teams message request"""
+
     chat_id: Optional[str] = None  # For chat messages
     team_id: Optional[str] = None  # For channel messages
     channel_id: Optional[str] = None  # For channel messages
@@ -416,14 +463,10 @@ class SendTeamsMessageRequest(BaseModel):
 
 class SendTeamsMessageResponse(BaseModel):
     """Send Teams message response"""
+
     status: str
     message: str
     message_id: Optional[str] = None
     chat_id: Optional[str] = None
     team_id: Optional[str] = None
     channel_id: Optional[str] = None
-
-
-
-
-

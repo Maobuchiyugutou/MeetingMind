@@ -1,5 +1,5 @@
 """
 Models package
 """
-from .schemas import *
 
+from .schemas import *

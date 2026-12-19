@@ -6,6 +6,7 @@ The application can detect mentions from two sources:
 2. The ``USER_NAME`` / ``USER_EMAIL`` environment variables, used as a fallback
    for local development and the bundled demo data.
 """
+
 import os
 import re
 from typing import Optional, Set

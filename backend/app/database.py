@@ -1,6 +1,7 @@
 """
 Database models and initialization
 """
+
 import os
 from datetime import datetime, timezone
 
@@ -16,8 +17,9 @@ Base = declarative_base()
 
 class MeetingSession(Base):
     """Meeting session model"""
+
     __tablename__ = "meeting_sessions"
-    
+
     id = Column(String, primary_key=True)
     title = Column(String, nullable=False)
     started_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
@@ -33,8 +35,9 @@ class MeetingSession(Base):
 
 class MicrosoftAuth(Base):
     """Microsoft OAuth token storage"""
+
     __tablename__ = "microsoft_auth"
-    
+
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(String, nullable=False, unique=True, default="default")
     access_token = Column(Text, nullable=True)
@@ -42,13 +45,18 @@ class MicrosoftAuth(Base):
     expires_at = Column(DateTime, nullable=True)
     token_type = Column(String, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
 
 
 class TodoItem(Base):
     """Todo item model"""
+
     __tablename__ = "todo_items"
-    
+
     id = Column(Integer, primary_key=True, autoincrement=True)
     title = Column(String, nullable=False)
     description = Column(Text, nullable=True)
@@ -59,24 +67,20 @@ class TodoItem(Base):
     source_id = Column(String, nullable=True)  # ID of the source item
     source_data = Column(JSON, nullable=True)  # Additional context about the source
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
     completed_at = Column(DateTime, nullable=True)
 
 
 # Database setup
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./meetings.db")
 
-engine = create_async_engine(
-    DATABASE_URL,
-    echo=False,
-    future=True
-)
+engine = create_async_engine(DATABASE_URL, echo=False, future=True)
 
-AsyncSessionLocal = async_sessionmaker(
-    engine,
-    class_=AsyncSession,
-    expire_on_commit=False
-)
+AsyncSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
 async def init_db():
@@ -84,7 +88,7 @@ async def init_db():
     async with engine.begin() as conn:
         # Create all tables
         await conn.run_sync(Base.metadata.create_all)
-        
+
         # Migration: Add missing columns if they don't exist
         def add_missing_columns(connection):
             try:
@@ -95,34 +99,36 @@ async def init_db():
                     # Check if table exists and get existing columns
                     cursor.execute("PRAGMA table_info(meeting_sessions)")
                     columns = [row[1] for row in cursor.fetchall()]
-                    
+
                     # Add full_transcript column if it doesn't exist
-                    if 'full_transcript' not in columns:
-                        cursor.execute("ALTER TABLE meeting_sessions ADD COLUMN full_transcript TEXT")
+                    if "full_transcript" not in columns:
+                        cursor.execute(
+                            "ALTER TABLE meeting_sessions ADD COLUMN full_transcript TEXT"
+                        )
                         raw_conn.commit()
-                    
+
                     # Add risks column if it doesn't exist
-                    if 'risks' not in columns:
+                    if "risks" not in columns:
                         cursor.execute("ALTER TABLE meeting_sessions ADD COLUMN risks TEXT")
                         raw_conn.commit()
-                    
+
                     # Add mom column if it doesn't exist
-                    if 'mom' not in columns:
+                    if "mom" not in columns:
                         cursor.execute("ALTER TABLE meeting_sessions ADD COLUMN mom TEXT")
                         raw_conn.commit()
-                    
+
                     # Add faqs column if it doesn't exist
-                    if 'faqs' not in columns:
+                    if "faqs" not in columns:
                         cursor.execute("ALTER TABLE meeting_sessions ADD COLUMN faqs TEXT")
                         raw_conn.commit()
-                    
+
                     # Add email_draft column if it doesn't exist
-                    if 'email_draft' not in columns:
+                    if "email_draft" not in columns:
                         cursor.execute("ALTER TABLE meeting_sessions ADD COLUMN email_draft TEXT")
                         raw_conn.commit()
-                    
+
                     cursor.close()
-                    
+
                     # Create microsoft_auth table if it doesn't exist
                     cursor = raw_conn.cursor()
                     cursor.execute("""
@@ -139,7 +145,7 @@ async def init_db():
                     """)
                     raw_conn.commit()
                     cursor.close()
-                    
+
                     # Create todo_items table if it doesn't exist
                     cursor = raw_conn.cursor()
                     cursor.execute("""
@@ -159,19 +165,19 @@ async def init_db():
                         )
                     """)
                     raw_conn.commit()
-                    
+
                     # Add order column if it doesn't exist (migration)
                     cursor.execute("PRAGMA table_info(todo_items)")
                     columns = [row[1] for row in cursor.fetchall()]
-                    if 'order' not in columns:
+                    if "order" not in columns:
                         cursor.execute('ALTER TABLE todo_items ADD COLUMN "order" REAL DEFAULT 0.0')
                         raw_conn.commit()
-                    
+
                     cursor.close()
             except (AttributeError, Exception) as e:
                 # If migration fails, it's okay - column might already exist or table might not exist yet
                 print(f"Migration note: {e}")
-        
+
         await conn.run_sync(add_missing_columns)
 
 
