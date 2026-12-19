@@ -67,7 +67,7 @@ PyAudio==0.2.14
 pycparser==2.23
 pydantic==2.12.5
 pydantic-settings==2.14.2
-pydantic_core==2.41.5
+pydantic_core==2.50.5
 pydub==0.25.1
 PyJWT==2.15.1
 pyparsing==3.2.5
