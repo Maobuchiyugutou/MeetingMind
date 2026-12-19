@@ -1,16 +1,17 @@
 """
 Todo API endpoints
 """
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update, delete as sql_delete
-from sqlalchemy.orm import selectinload
 from datetime import datetime
 from typing import List, Optional
-from pydantic import BaseModel
 
-from app.database import get_db, TodoItem
-from app.models.schemas import TodoItemCreate, TodoItemUpdate, TodoItemResponse
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy import delete as sql_delete
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import TodoItem, get_db
+from app.models.schemas import TodoItemCreate, TodoItemResponse, TodoItemUpdate
 
 router = APIRouter()
 

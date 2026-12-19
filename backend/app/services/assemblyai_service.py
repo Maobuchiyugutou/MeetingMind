@@ -2,12 +2,13 @@
 Assembly AI real-time transcription service
 Provides high-accuracy speech-to-text with speaker diarization
 """
-import asyncio
 import json
 import os
+from typing import AsyncGenerator, Callable, Optional
+
 import websockets
-from typing import Optional, Callable, AsyncGenerator
 from dotenv import load_dotenv
+
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)

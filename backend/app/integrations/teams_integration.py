@@ -1,14 +1,14 @@
 """
 Microsoft Teams integration
 """
+import asyncio
+import logging
 import os
 import re
-from typing import List, Dict, Any, Optional
-from datetime import datetime
-from dotenv import load_dotenv
+from typing import Any, Dict, List, Optional
+
 import httpx
-import logging
-import asyncio
+from dotenv import load_dotenv
 
 load_dotenv()
 

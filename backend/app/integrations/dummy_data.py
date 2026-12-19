@@ -2,9 +2,8 @@
 Dummy data generator for emails and Teams messages
 Used as fallback when real data cannot be fetched
 """
-from typing import List, Dict, Any
 from datetime import datetime, timedelta
-import random
+from typing import Any, Dict, List
 
 
 def generate_dummy_emails(max_results: int = 50, unread_only: bool = False) -> List[Dict[str, Any]]:

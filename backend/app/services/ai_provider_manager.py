@@ -2,11 +2,13 @@
 AI Provider Manager - Manages switching between OpenAI and Bedrock providers
 Supports ensemble mode for improved accuracy by using both providers
 """
-import os
-import json
-from typing import Optional, Tuple
 import asyncio
+import json
+import os
+from typing import Optional
+
 from dotenv import load_dotenv
+
 from app.utils.logger import get_logger
 
 load_dotenv()

@@ -2,9 +2,11 @@
 OpenAI service for AI-powered processing
 """
 import os
-from typing import Optional, Dict, Any
-from openai import OpenAI
+from typing import Dict, Optional
+
 from dotenv import load_dotenv
+from openai import OpenAI
+
 from app.utils.logger import get_logger
 
 # Try to import OpenAI exceptions (may vary by SDK version)
@@ -144,9 +146,9 @@ class OpenAIService:
                     except Exception as fallback_error:
                         fallback_msg = str(fallback_error)
                         if "insufficient_quota" in fallback_msg.lower() or "quota" in fallback_msg.lower():
-                            raise Exception(f"OpenAI quota exceeded on fallback model. Please check your OpenAI billing.")
+                            raise Exception("OpenAI quota exceeded on fallback model. Please check your OpenAI billing.")
                         if isinstance(fallback_error, RateLimitError) or "429" in fallback_msg:
-                            raise Exception(f"OpenAI rate limit exceeded on fallback model. Please wait and try again.")
+                            raise Exception("OpenAI rate limit exceeded on fallback model. Please wait and try again.")
                         raise Exception(f"OpenAI primary and fallback models failed: {fallback_msg}")
                 else:
                     raise Exception(f"OpenAI model not found: {error_msg}")
@@ -174,9 +176,9 @@ class OpenAIService:
                     except Exception as fallback_error:
                         fallback_msg = str(fallback_error)
                         if "insufficient_quota" in fallback_msg.lower() or ("quota" in fallback_msg.lower() and "429" in fallback_msg):
-                            raise Exception(f"OpenAI quota exceeded on fallback model. Please check your OpenAI billing.")
+                            raise Exception("OpenAI quota exceeded on fallback model. Please check your OpenAI billing.")
                         if "429" in fallback_msg or "rate limit" in fallback_msg.lower():
-                            raise Exception(f"OpenAI rate limit exceeded on fallback model. Please wait and try again.")
+                            raise Exception("OpenAI rate limit exceeded on fallback model. Please wait and try again.")
                         raise Exception(f"OpenAI primary and fallback models failed: {fallback_msg}")
                 else:
                     raise Exception(f"OpenAI model not found: {error_msg}")

@@ -1,14 +1,14 @@
 """
 Email integration for Outlook
 """
+import html
+import logging
 import os
 import re
-import html
-from typing import List, Dict, Any, Optional
-from datetime import datetime
-from dotenv import load_dotenv
+from typing import Any, Dict, List, Optional
+
 import httpx
-import logging
+from dotenv import load_dotenv
 
 load_dotenv()
 

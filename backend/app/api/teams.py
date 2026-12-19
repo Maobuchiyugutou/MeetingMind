@@ -1,19 +1,25 @@
 """
 Teams API routes
 """
-from fastapi import APIRouter, HTTPException, Query, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from typing import Optional, List
+import asyncio
 import logging
 import time
-import asyncio
-
-from app.models.schemas import TeamsSummary, SendTeamsMessageRequest, SendTeamsMessageResponse, TodoItemResponse
-from app.integrations.teams_integration import TeamsIntegration
-from app.services.ai_service import AIService
-from app.database import get_db, TodoItem
 from datetime import datetime, timezone
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import TodoItem, get_db
+from app.integrations.teams_integration import TeamsIntegration
+from app.models.schemas import (
+    SendTeamsMessageRequest,
+    SendTeamsMessageResponse,
+    TeamsSummary,
+    TodoItemResponse,
+)
+from app.services.ai_service import AIService
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -62,7 +68,7 @@ async def get_messages(
         elif chat_type == "channels":
             if not team_id or not channel_id:
                 # If team_id/channel_id not provided, use dummy data for a default channel
-                logger.info(f"[Teams] Missing team_id/channel_id for channels - using dummy data with default team/channel")
+                logger.info("[Teams] Missing team_id/channel_id for channels - using dummy data with default team/channel")
                 from app.integrations.dummy_data import generate_dummy_channel_messages
                 default_team_id = "dummy-team-engineering"
                 default_channel_id = f"{default_team_id}-channel-general"
@@ -394,7 +400,7 @@ async def send_teams_message(request: SendTeamsMessageRequest):
                 content_type=request.content_type
             )
         
-        logger.info(f"[Teams] Successfully sent message")
+        logger.info("[Teams] Successfully sent message")
         return SendTeamsMessageResponse(**result)
     except ValueError as e:
         logger.error(f"[Teams] Validation error sending message: {e}")

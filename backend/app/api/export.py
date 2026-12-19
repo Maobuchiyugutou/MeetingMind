@@ -1,15 +1,16 @@
 """
 Export API routes
 """
-from fastapi import APIRouter, HTTPException, Depends
-from fastapi.responses import Response, StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-import json
 import io
+import json
 from datetime import datetime
 
-from app.database import get_db, MeetingSession
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response, StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import MeetingSession, get_db
 
 router = APIRouter()
 
@@ -31,11 +32,11 @@ async def export_pdf(
         
         # Import reportlab for PDF generation
         try:
-            from reportlab.lib.pagesizes import letter
-            from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-            from reportlab.lib.units import inch
-            from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak
             from reportlab.lib.enums import TA_CENTER, TA_LEFT
+            from reportlab.lib.pagesizes import letter
+            from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+            from reportlab.lib.units import inch
+            from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer
         except ImportError:
             raise HTTPException(status_code=500, detail="PDF generation library not available")
         
@@ -136,8 +137,8 @@ async def export_docx(
         # Import python-docx for DOCX generation
         try:
             from docx import Document
-            from docx.shared import Inches, Pt
             from docx.enum.text import WD_ALIGN_PARAGRAPH
+            from docx.shared import Inches, Pt
         except ImportError:
             raise HTTPException(status_code=500, detail="DOCX generation library not available")
         

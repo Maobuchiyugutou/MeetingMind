@@ -1,17 +1,18 @@
 """
 Global search API endpoint
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_, func
-from typing import List
 import json
 import logging
+from typing import List
 
-from app.database import get_db, MeetingSession, TodoItem
-from app.models.schemas import SearchResponse, SearchResultItem
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import MeetingSession, TodoItem, get_db
 from app.integrations.email_integration import EmailIntegration
 from app.integrations.teams_integration import TeamsIntegration
+from app.models.schemas import SearchResponse, SearchResultItem
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

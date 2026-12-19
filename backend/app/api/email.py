@@ -1,18 +1,26 @@
 """
 Email API routes
 """
-from fastapi import APIRouter, HTTPException, Query, Depends
-from typing import Optional, List
+import asyncio
 import logging
 import time
-import asyncio
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.schemas import EmailSummary, AutoReplySuggestion, TodoItemCreate, TodoItemResponse, SendEmailRequest, SendEmailResponse
-from app.integrations.email_integration import EmailIntegration
-from app.services.ai_service import AIService
-from app.database import get_db
 from app.api.todos import create_todo
+from app.database import get_db
+from app.integrations.email_integration import EmailIntegration
+from app.models.schemas import (
+    AutoReplySuggestion,
+    EmailSummary,
+    SendEmailRequest,
+    SendEmailResponse,
+    TodoItemCreate,
+    TodoItemResponse,
+)
+from app.services.ai_service import AIService
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -356,7 +364,7 @@ async def send_email(request: SendEmailRequest):
             importance=request.importance
         )
         
-        logger.info(f"[Email] Successfully sent email")
+        logger.info("[Email] Successfully sent email")
         return SendEmailResponse(**result)
     except ValueError as e:
         logger.error(f"[Email] Validation error sending email: {e}")

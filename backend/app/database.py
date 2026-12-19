@@ -1,12 +1,13 @@
 """
 Database models and initialization
 """
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from sqlalchemy.orm import declarative_base
-from sqlalchemy import Column, String, DateTime, Boolean, Text, Integer, JSON, Float
-from datetime import datetime, timezone
 import os
+from datetime import datetime, timezone
+
 from dotenv import load_dotenv
+from sqlalchemy import JSON, Boolean, Column, DateTime, Float, Integer, String, Text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import declarative_base
 
 load_dotenv()
 

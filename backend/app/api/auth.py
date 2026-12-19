@@ -1,20 +1,19 @@
 """
 Microsoft OAuth authentication API routes
 """
-from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import RedirectResponse
-from typing import Optional
+import base64
+import hashlib
 import logging
 import os
 import secrets
-import base64
-import hashlib
-from urllib.parse import urlencode
 from datetime import datetime, timedelta
-from dotenv import load_dotenv
+from typing import Optional
+
 import httpx
-from sqlalchemy import select, delete
-from sqlalchemy.ext.asyncio import AsyncSession
+from dotenv import load_dotenv
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import RedirectResponse
+from sqlalchemy import delete, select
 
 from app.database import AsyncSessionLocal, MicrosoftAuth
 from app.models.schemas import TokenInput
@@ -148,7 +147,7 @@ async def microsoft_callback(
             if response.status_code != 200:
                 logger.error(f"Token exchange failed: {response.text}")
                 return RedirectResponse(
-                    url=f"http://localhost:3000/auth/error?error=token_exchange_failed",
+                    url="http://localhost:3000/auth/error?error=token_exchange_failed",
                     status_code=302
                 )
             

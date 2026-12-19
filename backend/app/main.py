@@ -12,21 +12,31 @@ warnings.filterwarnings(
     category=UserWarning
 )
 
-from fastapi import FastAPI, Request, status
+import os
+import time
+import uuid
+from contextlib import asynccontextmanager
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.exceptions import RequestValidationError
 from starlette.middleware.base import BaseHTTPMiddleware
-from contextlib import asynccontextmanager
-import os
-from dotenv import load_dotenv
-import time
-import json
-import uuid
 
-from app.api import transcription, ai_processing, email, teams, export, auth, todos, search, ai_enhanced
+from app.api import (
+    ai_enhanced,
+    ai_processing,
+    auth,
+    email,
+    export,
+    search,
+    teams,
+    todos,
+    transcription,
+)
 from app.database import init_db
-from app.utils.logger import setup_logging, get_logger
+from app.utils.logger import get_logger, setup_logging
 
 load_dotenv()
 

@@ -1,23 +1,36 @@
 """
 Transcription API endpoints
 """
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends, HTTPException, UploadFile, File, Form
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-import uuid
-import json
-import base64
 import asyncio
-from datetime import datetime, timezone
-from typing import Dict, List, Tuple, Optional
+import json
 import logging
 import time
-import numpy as np
+import uuid
+from datetime import datetime, timezone
+from typing import Dict, List, Optional, Tuple
 
-from app.database import get_db, MeetingSession
-from app.models.schemas import MeetingSessionCreate, MeetingSessionResponse, MeetingDetailsResponse, TranscriptUpdateRequest
-from app.services.transcription_service import TranscriptionService, AudioCaptureService
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import MeetingSession, get_db
+from app.models.schemas import (
+    MeetingDetailsResponse,
+    MeetingSessionCreate,
+    MeetingSessionResponse,
+    TranscriptUpdateRequest,
+)
 from app.services.assemblyai_service import AssemblyAIService
+from app.services.transcription_service import AudioCaptureService, TranscriptionService
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -581,7 +594,7 @@ async def websocket_transcription(websocket: WebSocket, session_id: str):
                 # Handle text messages (control messages)
                 message = json.loads(data["text"])
                 if message.get("type") == "close" or message.get("type") == "stop":
-                    logger.info(f"[Transcription] Received stop signal, processing final transcription")
+                    logger.info("[Transcription] Received stop signal, processing final transcription")
                     is_recording = False
                     break
             elif "bytes" in data:
@@ -664,9 +677,9 @@ async def websocket_transcription(websocket: WebSocket, session_id: str):
                                     transcribed_buffer_size = len(webm_buffer)
                                     last_transcription_time = current_time
                                 else:
-                                    logger.debug(f"[Transcription] Real-time transcription returned empty (silence or no speech)")
+                                    logger.debug("[Transcription] Real-time transcription returned empty (silence or no speech)")
                             else:
-                                logger.debug(f"[Transcription] WebM conversion failed for real-time chunk")
+                                logger.debug("[Transcription] WebM conversion failed for real-time chunk")
                     except Exception as e:
                         logger.warning(f"[Transcription] Error in real-time transcription: {e}", exc_info=True)
                         # Don't break the loop, just log and continue
@@ -702,7 +715,7 @@ async def websocket_transcription(websocket: WebSocket, session_id: str):
                     logger.info(f"[Transcription] ✅ WebM conversion successful! PCM size: {len(pcm_data)} bytes")
                     
                     # Transcribe the entire accumulated audio
-                    logger.info(f"[Transcription] 📝 Starting final transcription of accumulated audio")
+                    logger.info("[Transcription] 📝 Starting final transcription of accumulated audio")
                     transcript = await transcription_service.transcribe_audio_chunk(pcm_data, language='en', audio_format='pcm')
                     
                     if transcript and transcript.strip():
@@ -738,7 +751,7 @@ async def websocket_transcription(websocket: WebSocket, session_id: str):
                                 except Exception as e:
                                     logger.error(f"[Transcription] Unexpected error sending final transcript: {e}", exc_info=True)
                     else:
-                        logger.warning(f"[Transcription] ⚠️ No transcript generated from accumulated audio")
+                        logger.warning("[Transcription] ⚠️ No transcript generated from accumulated audio")
                         # Send error message to client if transcription service is not available
                         if not transcription_service.local_model:
                             try:
@@ -749,7 +762,7 @@ async def websocket_transcription(websocket: WebSocket, session_id: str):
                             except:
                                 pass
                 else:
-                    logger.warning(f"[Transcription] ⚠️ WebM to PCM conversion failed or produced empty output")
+                    logger.warning("[Transcription] ⚠️ WebM to PCM conversion failed or produced empty output")
             except Exception as e:
                 logger.error(f"[Transcription] Error processing final accumulated audio: {e}", exc_info=True)
         else:
@@ -877,7 +890,7 @@ async def websocket_system_audio_transcription(websocket: WebSocket, session_id:
                                     transcribed_buffer_size = len(audio_buffer)
                                     last_transcription_time = current_time
                                 else:
-                                    logger.debug(f"[Transcription] Real-time system audio transcription returned empty (silence or no speech)")
+                                    logger.debug("[Transcription] Real-time system audio transcription returned empty (silence or no speech)")
                         except Exception as e:
                             logger.warning(f"[Transcription] Error in real-time system audio transcription: {e}", exc_info=True)
                             # Don't break the loop, just log and continue
@@ -990,7 +1003,7 @@ async def websocket_system_audio_transcription(websocket: WebSocket, session_id:
                 remaining_audio = audio_buffer[transcribed_buffer_size:]
                 
                 # Transcribe the remaining audio
-                logger.info(f"[Transcription] 📝 Starting final transcription of remaining system audio")
+                logger.info("[Transcription] 📝 Starting final transcription of remaining system audio")
                 transcript = await transcription_service.transcribe_audio_chunk(bytes(remaining_audio), language='en', audio_format='pcm')
                 
                 if transcript and transcript.strip():
@@ -1026,7 +1039,7 @@ async def websocket_system_audio_transcription(websocket: WebSocket, session_id:
                             except Exception as e:
                                 logger.error(f"[Transcription] Unexpected error sending final transcript: {e}", exc_info=True)
                 else:
-                    logger.warning(f"[Transcription] ⚠️ No transcript generated from accumulated system audio")
+                    logger.warning("[Transcription] ⚠️ No transcript generated from accumulated system audio")
                     # Send error message to client if transcription service is not available
                     if not transcription_service.local_model:
                         try:

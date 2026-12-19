@@ -4,12 +4,14 @@ Note: VAD (Voice Activity Detection) is disabled as it requires onnxruntime,
 which is not yet available for Python 3.14
 """
 import asyncio
-import numpy as np
-import subprocess
-import re
-from typing import Optional, Callable, AsyncGenerator
 import os
+import re
+import subprocess
+from typing import AsyncGenerator, Callable, Optional
+
+import numpy as np
 from dotenv import load_dotenv
+
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -170,14 +172,14 @@ class TranscriptionService:
                             f"Error: {type(e).__name__}: {str(e)[:200]}"
                         )
                         if attempt_compute_type != compute_type_attempts[-1]:
-                            logger.info(f"Trying fallback compute_type...")
+                            logger.info("Trying fallback compute_type...")
                         continue
                 
                 if model_loaded:
                     break
                 
                 if attempt_model != model_fallbacks[-1]:
-                    logger.info(f"Trying fallback model...")
+                    logger.info("Trying fallback model...")
             
             if not model_loaded:
                 logger.error(
@@ -189,13 +191,13 @@ class TranscriptionService:
                     exc_info=True
                 )
                 logger.error(
-                    f"💡 Troubleshooting tips:\n"
-                    f"  1. Check if faster-whisper is installed: pip install faster-whisper\n"
-                    f"  2. Try a smaller model: Set LOCAL_WHISPER_MODEL=small.en or distil-small.en\n"
-                    f"  3. Try different compute_type: Set WHISPER_COMPUTE_TYPE=int8 (for CPU)\n"
-                    f"  4. Check available memory: medium.en requires ~2GB RAM, small.en requires ~500MB\n"
-                    f"  5. Check backend logs for detailed error messages\n"
-                    f"  6. Restart the backend server after changing environment variables"
+                    "💡 Troubleshooting tips:\n"
+                    "  1. Check if faster-whisper is installed: pip install faster-whisper\n"
+                    "  2. Try a smaller model: Set LOCAL_WHISPER_MODEL=small.en or distil-small.en\n"
+                    "  3. Try different compute_type: Set WHISPER_COMPUTE_TYPE=int8 (for CPU)\n"
+                    "  4. Check available memory: medium.en requires ~2GB RAM, small.en requires ~500MB\n"
+                    "  5. Check backend logs for detailed error messages\n"
+                    "  6. Restart the backend server after changing environment variables"
                 )
                 self.local_model = None
         else:
@@ -644,7 +646,7 @@ class AudioCaptureService:
         
         if device_index is None:
             logger.warning(
-                f"No system audio device found. Available input devices:\n" +
+                "No system audio device found. Available input devices:\n" +
                 "\n".join([f"  {idx}: {name}" for idx, name in available_devices])
             )
             logger.warning(

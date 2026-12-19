@@ -1,17 +1,28 @@
 """
 AI Processing API routes
 """
-from fastapi import APIRouter, HTTPException, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from pydantic import ValidationError
-from datetime import datetime
 import logging
-
-from app.models.schemas import AIProcessingRequest, AIProcessingResponse, MOMResponse, FAQItem, EmailDraft, DecisionItem, ActionItem, TodoItemCreate, TodoItemResponse
-from app.database import get_db, MeetingSession
-from app.services.ai_service import AIService
+from datetime import datetime
 from typing import List
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import MeetingSession, get_db
+from app.models.schemas import (
+    ActionItem,
+    AIProcessingRequest,
+    AIProcessingResponse,
+    DecisionItem,
+    EmailDraft,
+    FAQItem,
+    MOMResponse,
+    TodoItemCreate,
+    TodoItemResponse,
+)
+from app.services.ai_service import AIService
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -118,7 +129,7 @@ async def summarize_transcript(
                             active_sessions[request.session_id]["session"]["title"] = generated_title
                     logger.info(f"[AI Processing] Generated meeting title: {generated_title}")
                 else:
-                    logger.warning(f"[AI Processing] Title generation returned default, keeping existing title")
+                    logger.warning("[AI Processing] Title generation returned default, keeping existing title")
             except Exception as e:
                 logger.warning(f"[AI Processing] Error generating meeting title: {e}, keeping existing title", exc_info=True)
         
@@ -153,7 +164,7 @@ async def summarize_transcript(
                 attendees=mom_data.get("attendees", []),
                 duration=mom_data.get("duration")
             )
-            logger.info(f"[AI Processing] MOMResponse created successfully")
+            logger.info("[AI Processing] MOMResponse created successfully")
         except Exception as e:
             logger.error(f"[AI Processing] ERROR creating MOMResponse: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=f"Failed to create MOM response: {str(e)}")
@@ -176,7 +187,7 @@ async def summarize_transcript(
                 logger.warning(f"[AI Processing] Error generating FAQs: {error_msg}", exc_info=True)
                 # If it's a JSON parsing error, log more details
                 if "Invalid JSON" in error_msg or "JSON" in error_msg:
-                    logger.warning(f"[AI Processing] FAQ JSON parsing failed. This may indicate a truncated response or malformed JSON from the AI model.")
+                    logger.warning("[AI Processing] FAQ JSON parsing failed. This may indicate a truncated response or malformed JSON from the AI model.")
                 faqs = []  # Return empty list instead of None if requested
         
         # Generate email draft if requested
@@ -197,7 +208,7 @@ async def summarize_transcript(
                 logger.warning(f"[AI Processing] Error generating email draft: {error_msg}", exc_info=True)
                 # If it's a JSON parsing error, log more details
                 if "Invalid JSON" in error_msg or "JSON" in error_msg or "control character" in error_msg.lower():
-                    logger.warning(f"[AI Processing] Email draft JSON parsing failed. This may indicate unescaped newlines or malformed JSON from the AI model.")
+                    logger.warning("[AI Processing] Email draft JSON parsing failed. This may indicate unescaped newlines or malformed JSON from the AI model.")
                 email_draft = None
         
         # Detect risks
@@ -227,7 +238,7 @@ async def summarize_transcript(
         session.risks = risks
         
         await db.commit()
-        logger.info(f"[AI Processing] Session updated successfully")
+        logger.info("[AI Processing] Session updated successfully")
         
         # Create response
         try:
@@ -283,7 +294,7 @@ async def generate_todos_from_transcript(
         
         if not action_items:
             # Generate action items from transcript using AI
-            logger.info(f"[AI Processing] No action items in MOM, generating from transcript...")
+            logger.info("[AI Processing] No action items in MOM, generating from transcript...")
             try:
                 mom_data = await ai_service.generate_mom(transcript=transcript, session_id=session_id)
                 action_items = mom_data.get("action_items", [])

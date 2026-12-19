@@ -1,29 +1,43 @@
 """
 Enhanced AI Processing API routes
 """
-from fastapi import APIRouter, HTTPException, Depends, Query, Body
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from typing import Optional, List, Dict, Any
-from pydantic import BaseModel
+import json
 import logging
 import os
 import time
+from typing import Any, Dict, List, Optional
 
-from app.models.schemas import (
-    MeetingInsights, EmailCategorization, ChatMessage, ChatResponse,
-    TrendAnalysis, SemanticSearchRequest, EmailSentimentAnalysis,
-    EmailPriorityScore, TeamsConversationSummary, ChannelActivityAnalysis,
-    MentionAnalysis, CrossPlatformCorrelation, DailyDigest,
-    DeadlineRiskPrediction, TeamsResponseSuggestion, JiraIssue,
-    ConfluencePage, ToneOptimization, SmartNotifications
-)
-from app.database import get_db, MeetingSession, TodoItem
-from app.services.ai_service import AIService
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import MeetingSession, TodoItem, get_db
 from app.integrations.email_integration import EmailIntegration
-from app.integrations.teams_integration import TeamsIntegration
 from app.integrations.jira_integration import JiraIntegration
-import json
+from app.integrations.teams_integration import TeamsIntegration
+from app.models.schemas import (
+    ChannelActivityAnalysis,
+    ChatMessage,
+    ChatResponse,
+    ConfluencePage,
+    CrossPlatformCorrelation,
+    DailyDigest,
+    DeadlineRiskPrediction,
+    EmailCategorization,
+    EmailPriorityScore,
+    EmailSentimentAnalysis,
+    JiraIssue,
+    MeetingInsights,
+    MentionAnalysis,
+    SemanticSearchRequest,
+    SmartNotifications,
+    TeamsConversationSummary,
+    TeamsResponseSuggestion,
+    ToneOptimization,
+    TrendAnalysis,
+)
+from app.services.ai_service import AIService
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -900,6 +914,7 @@ async def generate_jira_issues_from_transcript(
         
         # Get meeting session
         from sqlalchemy import select
+
         from app.database import MeetingSession
         result = await db.execute(
             select(MeetingSession).where(MeetingSession.id == session_id)
@@ -921,7 +936,7 @@ async def generate_jira_issues_from_transcript(
         
         if not action_items:
             # Generate action items from transcript using AI
-            logger.info(f"[AI Enhanced] No action items in MOM, generating from transcript...")
+            logger.info("[AI Enhanced] No action items in MOM, generating from transcript...")
             try:
                 mom_data = await ai_service.generate_mom(transcript=transcript, session_id=session_id)
                 action_items = mom_data.get("action_items", [])

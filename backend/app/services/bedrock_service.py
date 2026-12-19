@@ -1,13 +1,15 @@
 """
 AWS Bedrock service for AI-powered processing
 """
-import os
-import json
 import asyncio
+import json
+import os
+from typing import Dict, Optional
+
 import boto3
-from typing import Dict, Any, Optional
 from botocore.exceptions import ClientError
 from dotenv import load_dotenv
+
 from app.utils.logger import get_logger
 
 load_dotenv()

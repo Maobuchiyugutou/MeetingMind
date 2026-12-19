@@ -1,14 +1,14 @@
 """
 AI service for summarization, MOM generation, and insights
 """
-import os
-from typing import List, Optional, Dict, Any
-from dotenv import load_dotenv
 import json
-import asyncio
 import re
-from app.utils.logger import get_logger
+from typing import Any, Dict, List, Optional
+
+from dotenv import load_dotenv
+
 from app.services.ai_provider_manager import AIProviderManager
+from app.utils.logger import get_logger
 
 load_dotenv()
 logger = get_logger(__name__)
@@ -970,7 +970,7 @@ Provide categorization in JSON format:
                     if email.get("received_at"):
                         context_str += f"  Received: {email['received_at']}\n"
                     if not email.get("is_read", True):
-                        context_str += f"  Status: UNREAD\n"
+                        context_str += "  Status: UNREAD\n"
             
             # Add Teams messages with details
             if context.get("teams"):
@@ -1016,7 +1016,7 @@ Provide categorization in JSON format:
                         if todo.get("completed_at"):
                             context_str += f"  Completed: {todo['completed_at']}\n"
             else:
-                context_str += f"\n\n=== TODOS ===\nNo todos found in the system."
+                context_str += "\n\n=== TODOS ===\nNo todos found in the system."
             
             # Add JIRA issues with details
             if context.get("jira_issues"):
@@ -1043,7 +1043,7 @@ Provide categorization in JSON format:
                     if issue.get("updated_at"):
                         context_str += f"  Last Updated: {issue['updated_at']}\n"
             else:
-                context_str += f"\n\n=== JIRA ISSUES ===\nNo JIRA issues found in the system."
+                context_str += "\n\n=== JIRA ISSUES ===\nNo JIRA issues found in the system."
         
         prompt = f"""You are an AI assistant helping users understand their meetings, emails, Teams messages, todos, and JIRA issues.
 
