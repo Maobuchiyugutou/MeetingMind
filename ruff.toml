@@ -1,0 +1,16 @@
+line-length = 100
+target-version = "py311"
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I"]
+# Pre-existing patterns in this codebase, kept out of the gate on purpose:
+# E402 - modules set sys.path before importing app packages
+# E712 - SQLAlchemy columns are compared to True/False; `not col` would change the query
+# E722 - bare excepts guard optional integrations
+# E741 - single-letter names in numeric loops
+# F841 - unused locals kept for readability in long request handlers
+ignore = ["E402", "E712", "E722", "E741", "F841"]
+
+[lint.per-file-ignores]
+"backend/app/models/__init__.py" = ["F403"]
+"backend/app/api/export.py" = ["F401"]
