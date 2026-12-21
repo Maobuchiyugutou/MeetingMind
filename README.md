@@ -10,7 +10,7 @@
 
 **Turn meetings, email, and chat into clear decisions and next actions.**
 
-> **Status:** local-first, bring your own API keys. Real-time transcription with local faster-whisper, structured minutes, email triage, and the Microsoft Teams and Jira integrations work today. The AssemblyAI and Deepgram clients are included but not yet wired into the streaming pipeline, and there is no automated test suite yet, so changes are verified by running the stack.
+> **Status:** local-first, bring your own API keys. Real-time transcription with local faster-whisper, structured minutes, email triage, and the Microsoft Teams and Jira integrations work today. The AssemblyAI and Deepgram clients are included but not yet wired into the streaming pipeline. A small backend API test suite complements manual verification by running the stack.
 >
 > **Fastest path:** `cp backend/.env.example backend/.env`, add one AI provider key, then `docker compose up --build`. Details in [Quick start](#quick-start).
 
@@ -258,11 +258,17 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for a deeper look at the data f
 # Backend syntax check
 python -m compileall backend/app
 
+# Backend API tests
+cd backend
+python -m pip install -r requirements-test.txt
+python -m pytest tests -q
+cd ..
+
 # Frontend production build
 cd frontend && npm run build
 ```
 
-There is no test suite yet. Contributions that add tests are very welcome.
+The backend test suite currently covers todo API ordering. Contributions that expand it are very welcome.
 
 ## Documentation
 
